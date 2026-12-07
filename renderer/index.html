@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src http://127.0.0.1:* http://localhost:*; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SSH Explorer</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <!-- ---------------------------------------------------------------- -->
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">S</div>
+          <div class="brand-text">
+            <div class="brand-title">SSH Explorer</div>
+            <div class="brand-sub" id="brand-sub">~/.ssh/config</div>
+          </div>
+          <button id="btn-add-host" class="icon-btn" title="New connection (Ctrl+N)">+</button>
+        </div>
+
+        <div class="search-wrap">
+          <input id="host-search" type="search" placeholder="Search hosts…" autocomplete="off" spellcheck="false" />
+        </div>
+
+        <div class="host-list" id="host-list" role="listbox" aria-label="SSH hosts"></div>
+
+        <div class="sidebar-footer">
+          <button id="btn-reload-hosts" class="link-btn" title="Re-read ssh config from disk">Reload config</button>
+          <div class="sidebar-meta" id="sidebar-meta"></div>
+        </div>
+      </aside>
+
+      <!-- ---------------------------------------------------------------- -->
+      <main class="main">
+        <header class="topbar">
+          <div class="conn" id="conn-info">
+            <span class="conn-dot" id="conn-dot"></span>
+            <span class="conn-label" id="conn-label">Not connected</span>
+          </div>
+          <div class="topbar-actions">
+            <button id="btn-up" class="btn" title="Parent directory (Alt+Up)">↑ Up</button>
+            <button id="btn-refresh" class="btn" title="Refresh (F5)">⟳</button>
+            <button id="btn-mkdir" class="btn" title="New folder (Ctrl+Shift+N)">+ Folder</button>
+            <button id="btn-upload" class="btn primary" title="Upload files">⇪ Upload</button>
+            <label class="toggle" title="Show dot files">
+              <input type="checkbox" id="toggle-hidden" />
+              <span>Hidden</span>
+            </label>
+            <button id="btn-disconnect" class="btn danger-ghost" title="Disconnect">Disconnect</button>
+          </div>
+        </header>
+
+        <div class="pathbar">
+          <nav class="crumbs" id="crumbs" aria-label="Current path"></nav>
+          <form class="path-form" id="path-form">
+            <input id="path-input" type="text" spellcheck="false" autocomplete="off" placeholder="/" />
+          </form>
+        </div>
+
+        <section class="table-wrap" id="table-wrap">
+          <table class="file-table" id="file-table">
+            <thead>
+              <tr>
+                <th class="col-name" data-sort="name">Name</th>
+                <th class="col-size" data-sort="size">Size</th>
+                <th class="col-time" data-sort="time">Modified</th>
+                <th class="col-perm" data-sort="perm">Permissions</th>
+              </tr>
+            </thead>
+            <tbody id="file-body"></tbody>
+          </table>
+          <div class="empty" id="empty-state">
+            <div class="empty-icon">⇅</div>
+            <h2 class="empty-title">Pick a host to begin</h2>
+            <p class="empty-text">
+              Hosts are read from your local <code>~/.ssh/config</code> and log in silently with your
+              ssh-agent and existing keys.
+            </p>
+            <button class="btn primary" id="btn-empty-add">Add a connection</button>
+          </div>
+          <div class="drop-overlay" id="drop-overlay"><span>Drop files to upload</span></div>
+        </section>
+
+        <footer class="statusbar">
+          <span id="status-items">0 items</span>
+          <span class="sep">·</span>
+          <span id="status-selection">no selection</span>
+          <span class="spacer"></span>
+          <span id="status-transfer"></span>
+          <span class="sep">·</span>
+          <span id="status-backend">backend</span>
+        </footer>
+      </main>
+    </div>
+
+    <div id="transfers" class="transfers"></div>
+    <div id="toasts" class="toasts"></div>
+    <div id="modal-root"></div>
+    <div id="context-menu" class="context-menu" hidden></div>
+
+    <input id="file-input" type="file" multiple hidden />
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

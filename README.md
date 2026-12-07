@@ -1,0 +1,195 @@
+# SSH Explorer
+
+A desktop SSH/SFTP file manager. The heavy lifting happens in a small **Go backend**
+(SSH, SFTP, OpenSSH config parsing); the UI is **plain HTML/CSS/ES modules** with no
+build step, no bundler, no framework. Electron is only the window.
+
+```
+┌──────────────────────────────┐        HTTP + token        ┌────────────────────────┐
+│  Electron (electron/main.js) │ ─────────────────────────► │ Go backend (go/)       │
+│  renderer/  (plain ES mods)  │ ◄───────────────────────── │ ssh, sftp, config      │
+└──────────────────────────────┘                            └────────────────────────┘
+```
+
+## Features
+
+- **Hosts come from your real `~/.ssh/config`** — `Host` blocks, `Include`, wildcards,
+  `Match`, `%h/%n/%r/%p/%d` tokens, `ProxyJump`, `IdentityFile`.
+- **Silent login** — ssh-agent first, then identity files; passphrases come from the
+  saved connection, `SSH_EXPLORER_PASSPHRASE`, or the key's own agent. No TTY prompts.
+- **Host keys** — `accept-new` by default: unknown keys are appended to `~/.ssh/known_hosts`,
+  mismatched keys are a hard error. Configurable via `SSH_EXPLORER_HOST_KEY`.
+- Browse, preview (text editor + images), upload (drag & drop, atomic temp-file rename),
+  download, mkdir, rename, delete — all over SFTP with progress reporting.
+- Your own connections (`~/.ssh-explorer/hosts.json`, mode `0600`) live next to the
+  config-derived ones, and win when aliases collide.
+
+## Requirements
+
+- Node.js ≥ 18 (only for the helper scripts)
+- Go ≥ 1.22 (only to build the backend)
+- An Electron runtime to actually open the window (see below — this repo never downloads
+  Chromium by itself)
+
+## Run it
+
+```bash
+npm install --ignore-scripts     # skips Electron's Chromium download
+npm start                        # builds the Go backend, then launches Electron
+```
+
+`npm start` looks for an Electron binary in this order: `$ELECTRON_BINARY`,
+`node_modules/electron`, `node_modules/.bin/electron`, `/Applications/Electron.app`.
+If none exists it prints instructions instead of downloading ~100 MB silently.
+
+### Chromium-free package (`app.asar`)
+
+The package that ships **without** any browser runtime:
+
+```bash
+npm run pack:asar
+```
+
+produces
+
+```
+dist/app.asar                     # main process + preload + renderer   (~90 KB)
+dist/app.asar.unpacked/backend/   # native Go backend                    (~7 MB)
+dist/README.txt
+```
+
+Run it against any existing Electron install:
+
+```bash
+electron dist/app.asar
+```
+
+This is the same layout electron-builder produces, so the archive can also be dropped
+into an existing Electron app's `resources/` folder.
+
+### Installers (Electron included)
+
+Only needed when you want a self-contained `.dmg` / `.exe` / `.AppImage`:
+
+```bash
+npm install            # this does download the Electron runtime
+npm run dist
+```
+
+## Browser-only development
+
+No bundler, so the renderer can be served straight off disk:
+
+```bash
+npm run dev:backend
+# open the printed http://127.0.0.1:7801/?token=...
+```
+
+The backend serves `renderer/` with `-static` and the UI reads `api`/`token` from the
+query string when `window.sshExplorer` (the Electron preload bridge) is absent.
+
+## Backend configuration
+
+| Flag / env | Default | Meaning |
+| --- | --- | --- |
+| `-addr` | `127.0.0.1:0` | listen address (0 = random free port) |
+| `-static` | – | serve this directory as the renderer (browser dev) |
+| `-version` | `0.1.0` | print version and exit |
+| `SSH_EXPLORER_TOKEN` | random | API token (required on every `/api/*` request) |
+| `SSH_EXPLORER_SSH_DIR` | `~/.ssh` | where `config` / `known_hosts` live |
+| `SSH_EXPLORER_DATA_DIR` | `~/.ssh-explorer` | app state (`hosts.json`) |
+| `SSH_EXPLORER_HOST_KEY` | `accept-new` | `strict`, `accept-new`, `insecure` |
+| `SSH_EXPLORER_PASSPHRASE` | – | fallback passphrase for encrypted keys |
+| `SSH_EXPLORER_DIAL_TIMEOUT` | `15s` | TCP connect timeout |
+| `SSH_EXPLORER_USER` | `$USER` | default user for hosts without `User` |
+
+The first line on stdout is the handshake the Electron parent waits for:
+
+```json
+{"ready":true,"port":56293,"token":"…","version":"1.0.0","pid":22277,"home":"/Users/me"}
+```
+
+Authentication is a header comparison (`X-Auth-Token`, also accepted as `?token=`),
+constant-time compared. Requests without it get `401`.
+
+## HTTP API
+
+All endpoints are `POST/GET` on `127.0.0.1`; `session` is the SFTP session id
+(query param or `X-Session-Id` header).
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/health` | version, os/arch, paths, host-key mode |
+| `GET` | `/api/hosts` | resolved config hosts + saved hosts + warnings |
+| `POST` | `/api/hosts` | create/update a saved connection |
+| `DELETE` | `/api/hosts?alias=` | remove a saved connection |
+| `GET` | `/api/sessions` | live sessions |
+| `POST` | `/api/connect` | dial `{alias}` (or an inline host object) |
+| `POST` | `/api/disconnect` | close a session |
+| `GET` | `/api/list?path=` | directory listing (dirs first, symlink targets resolved) |
+| `GET` | `/api/stat?path=` | single entry |
+| `GET` | `/api/read?path=&limit=` | text preview (8 MiB cap, binary detection) |
+| `PUT` | `/api/write?path=` | replace file contents (raw body) |
+| `GET` | `/api/download?path=` | raw download with `Content-Disposition` |
+| `POST` | `/api/upload?path=&name=&overwrite=` | upload raw body via temp file + rename |
+| `POST` | `/api/mkdir` | recursive mkdir |
+| `POST` | `/api/rename` | rename within the same directory |
+| `POST` | `/api/delete` | recursive delete, per-path failures in `207` responses |
+
+## Layout
+
+```
+go/
+  main.go        flags, env, startup handshake, graceful shutdown
+  sshconfig.go   OpenSSH config parser + host resolution
+  auth.go        ssh-agent / key chain, passphrases, host-key policy
+  sessions.go    session manager, keepalive, ProxyJump, SFTP client
+  hosts.go       ~/.ssh-explorer/hosts.json store
+  api.go         HTTP server, every handler
+  backend_test.go end-to-end test: real SSH+SFTP server, full API flow
+electron/
+  main.js        backend discovery/spawn, token, window, IPC
+  preload.js     window.sshExplorer bridge (sandboxed, contextIsolation)
+renderer/
+  index.html     markup + strict CSP
+  styles.css     dark theme, no framework
+  api.js         fetch/XHR wrappers with progress
+  app.js         all UI behaviour
+scripts/
+  build-backend.mjs  cross-compile Go (no CGO)
+  pack-asar.mjs      Chromium-free asar package
+  start.mjs          find an Electron runtime and run the app
+  dev-server.mjs     backend-only browser development
+```
+
+## Tests
+
+```bash
+cd go && go test ./...
+```
+
+`backend_test.go` spins up an in-process SSH server with a generated host key and an
+SFTP subsystem, then exercises the whole HTTP API: auth rejection, config parsing,
+connect/login, listing, mkdir, write, read, download, upload (+ conflict), rename,
+recursive delete, saved hosts, disconnect.
+
+## CI
+
+`.github/workflows/build.yml`
+
+- `test` — gofmt, `go vet`, `go test -race`, JS syntax check, package.json validation.
+- `package-asar` — matrix (`darwin/arm64`, `darwin/amd64`, `linux/amd64`, `linux/arm64`,
+  `windows/amd64`): cross-compiles the backend, builds `app.asar`, uploads the
+  Chromium-free artifact. No Electron download involved.
+- `installer` — on `v*` tags: full installers via electron-builder and attaches them to
+  the GitHub release.
+
+## Security notes
+
+- The backend binds to loopback only and requires the token on every request.
+- The token is generated in the Electron main process, passed to the child via the
+  environment, and never appears on a command line.
+- Keys never leave your machine; nothing is uploaded anywhere.
+- Renderer runs sandboxed with `contextIsolation`, no `nodeIntegration`, strict CSP,
+  and navigation/external links are intercepted.
+- `hosts.json` and uploaded temp files are created with `0600`.

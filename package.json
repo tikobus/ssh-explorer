@@ -1,0 +1,75 @@
+{
+  "name": "ssh-explorer",
+  "productName": "SSH Explorer",
+  "version": "1.0.0",
+  "description": "Desktop SSH/SFTP file manager: Go backend (ssh-agent + OpenSSH config) with a plain-JS Electron frontend",
+  "main": "electron/main.js",
+  "private": true,
+  "license": "MIT",
+  "author": {
+    "name": "SSH Explorer"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "dev:backend": "node scripts/build-backend.mjs --dev && node scripts/dev-server.mjs",
+    "build:backend": "node scripts/build-backend.mjs",
+    "build:backend:all": "node scripts/build-backend.mjs --all",
+    "pack:asar": "node scripts/pack-asar.mjs",
+    "dist": "node scripts/build-backend.mjs && electron-builder",
+    "test": "cd go && go test ./... && go vet ./...",
+    "fmt": "cd go && gofmt -w ."
+  },
+  "devDependencies": {
+    "@electron/asar": "^3.2.13",
+    "electron": "^31.7.0"
+  },
+  "build": {
+    "appId": "dev.sshexplorer.app",
+    "productName": "SSH Explorer",
+    "asar": true,
+    "asarUnpack": [
+      "backend/**"
+    ],
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "backend",
+        "to": "backend",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    },
+    "linux": {
+      "category": "Development",
+      "target": [
+        "AppImage",
+        "deb"
+      ]
+    }
+  }
+}
