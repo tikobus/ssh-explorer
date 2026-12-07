@@ -4,3 +4,4 @@ backend/
 *.log
 .DS_Store
 .env
+go/backend
