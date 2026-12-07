@@ -21,8 +21,33 @@ build step, no bundler, no framework. Electron is only the window.
   mismatched keys are a hard error. Configurable via `SSH_EXPLORER_HOST_KEY`.
 - Browse, preview (text editor + images), upload (drag & drop, atomic temp-file rename),
   download, mkdir, rename, delete — all over SFTP with progress reporting.
+- **Right-click menus** — on a row: open / view image / edit, download, rename, copy path
+  or name, properties, delete; on a multi-selection: download or delete the batch;
+  on empty space: new folder, new file, upload, refresh, select all.
+- **Built-in text editor** — line numbers, cursor position, wrap toggle, `Ctrl/Cmd+S` to
+  save, Tab inserts spaces, unsaved-changes guard. Binary and truncated files open
+  read-only.
+- **Properties dialog** — name, path, type, size, modified time, permissions.
 - Your own connections (`~/.ssh-explorer/hosts.json`, mode `0600`) live next to the
   config-derived ones, and win when aliases collide.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| `Ctrl/Cmd+N` | new connection |
+| `Ctrl/Cmd+Shift+N` | new folder |
+| `Ctrl/Cmd+U` | upload files |
+| `F5` | refresh listing / hosts |
+| `Ctrl/Cmd+A` | select all |
+| `Ctrl/Cmd+E` | edit selected file |
+| `Alt+Enter` | properties of the selected entry |
+| `F2` | rename |
+| `Delete` | delete selection |
+| `Enter` | open (folder / file) |
+| `Backspace` | parent directory |
+| `↑` / `↓` | move selection |
+| `Esc` | close menu or dialog |
 
 ## Requirements
 
@@ -160,24 +185,35 @@ scripts/
   pack-asar.mjs      Chromium-free asar package
   start.mjs          find an Electron runtime and run the app
   dev-server.mjs     backend-only browser development
+test/
+  renderer.test.mjs  jsdom UI smoke test (fake backend, no browser)
 ```
 
 ## Tests
 
 ```bash
-cd go && go test ./...
+npm run test            # Go: go test + go vet
+npm run test:renderer   # renderer: jsdom smoke test, no browser needed
+npm run test:all        # both
 ```
 
-`backend_test.go` spins up an in-process SSH server with a generated host key and an
+`go/backend_test.go` spins up an in-process SSH server with a generated host key and an
 SFTP subsystem, then exercises the whole HTTP API: auth rejection, config parsing,
 connect/login, listing, mkdir, write, read, download, upload (+ conflict), rename,
 recursive delete, saved hosts, disconnect.
+
+`test/renderer.test.mjs` loads the real `renderer/index.html` + `app.js` in jsdom
+against an in-memory fake backend and drives the UI: connect, listing, editor (gutter,
+dirty state, Tab, `Ctrl+S`, unsaved-changes guard with nested modals), row/folder/
+multi-select/background context menus, properties, and keyboard shortcuts. It needs
+`npm install --ignore-scripts` once (jsdom only — no Chromium).
 
 ## CI
 
 `.github/workflows/build.yml`
 
-- `test` — gofmt, `go vet`, `go test -race`, JS syntax check, package.json validation.
+- `test` — gofmt, `go vet`, `go test -race`, JS syntax check, package.json validation,
+  and the jsdom renderer smoke test.
 - `package-asar` — matrix (`darwin/arm64`, `darwin/amd64`, `linux/amd64`, `linux/arm64`,
   `windows/amd64`): cross-compiles the backend, builds `app.asar`, uploads the
   Chromium-free artifact. No Electron download involved.

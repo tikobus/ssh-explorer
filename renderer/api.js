@@ -156,6 +156,7 @@ export const backend = {
   connect: (req) => api('POST', '/api/connect', { body: req }),
   disconnect: (sessionId) => api('POST', '/api/disconnect', { body: { sessionId } }),
   list: (sessionId, path) => api('GET', '/api/list', { params: { session: sessionId, path } }),
+  stat: (sessionId, path) => api('GET', '/api/stat', { params: { session: sessionId, path } }),
   read: (sessionId, path, limit) => api('GET', '/api/read', { params: { session: sessionId, path, limit } }),
   write: async (sessionId, path, text) => {
     const res = await fetch(buildUrl('/api/write', { session: sessionId, path }), {

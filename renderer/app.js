@@ -190,36 +190,53 @@ function finishTransfer(transfer, error) {
 // Modal helper
 // ---------------------------------------------------------------------------
 
-let activeModal = null
+// Modals can stack (e.g. an editor asking "discard changes?"). Only the top one
+// reacts to Escape, and closing the top one reveals the one underneath.
+const modalStack = []
 
-function openModal({ title, subtitle, body, footer, wide = false, onClose }) {
-  closeModal()
+function topModal() {
+  return modalStack.length ? modalStack[modalStack.length - 1] : null
+}
+
+function openModal({ title, subtitle, body, footer, wide = false, modalClass = '', bodyClass = '', onClose, onBeforeClose }) {
   const backdrop = el('div', { class: 'modal-backdrop' })
-  const modal = el('div', { class: `modal${wide ? ' wide' : ''}` })
+  backdrop.style.zIndex = String(200 + modalStack.length * 2)
+  const modal = el('div', { class: `modal${wide ? ' wide' : ''}${modalClass ? ` ${modalClass}` : ''}` })
+  let settled = false
+  const handle = { backdrop, modal, close: null }
 
-  const close = () => {
+  const close = async (force = false) => {
+    if (settled) return
+    if (!force && onBeforeClose) {
+      const verdict = await onBeforeClose()
+      if (verdict === false) return
+    }
+    settled = true
+    const index = modalStack.indexOf(handle)
+    if (index >= 0) modalStack.splice(index, 1)
     backdrop.remove()
-    if (activeModal && activeModal.backdrop === backdrop) activeModal = null
-    if (onClose) onClose()
     document.removeEventListener('keydown', onKey)
+    if (onClose) onClose()
   }
+  handle.close = close
 
   const header = el(
     'div',
     { class: 'modal-header' },
     el('div', { class: 'modal-title', text: title }),
     subtitle ? el('div', { class: 'modal-sub', text: subtitle }) : null,
-    el('button', { class: 'icon-btn', title: 'Close', onclick: close, text: '×' })
+    el('button', { class: 'icon-btn', title: 'Close', text: '×', onclick: () => close() })
   )
 
   modal.append(header)
-  if (body) modal.append(el('div', { class: 'modal-body' }, body))
+  if (body) modal.append(el('div', { class: `modal-body${bodyClass ? ` ${bodyClass}` : ''}` }, body))
   if (footer) modal.append(el('div', { class: 'modal-footer' }, footer))
   backdrop.append(modal)
   backdrop.addEventListener('mousedown', (event) => {
     if (event.target === backdrop) close()
   })
   const onKey = (event) => {
+    if (topModal() !== handle) return
     if (event.key === 'Escape') {
       event.stopPropagation()
       close()
@@ -227,13 +244,13 @@ function openModal({ title, subtitle, body, footer, wide = false, onClose }) {
   }
   document.addEventListener('keydown', onKey)
   $('#modal-root').append(backdrop)
-  activeModal = { backdrop, close, modal }
-  return activeModal
+  modalStack.push(handle)
+  return handle
 }
 
 function closeModal() {
-  if (activeModal) activeModal.close()
-  activeModal = null
+  const top = topModal()
+  if (top) top.close()
 }
 
 function confirmDialog(title, message, confirmLabel = 'Delete') {
@@ -751,10 +768,7 @@ function renderFiles() {
     $('#btn-empty-add').hidden = true
   }
 
-  const rowIndex = new Map()
-  entries.forEach((entry, index) => rowIndex.set(entry.path, index))
-
-  for (const entry of entries) {
+  for (const [index, entry] of entries.entries()) {
     const kind = fileKind(entry)
     const selected = state.selection.has(entry.path)
     const tr = el('tr', {
@@ -826,96 +840,307 @@ function selectedEntries() {
 }
 
 function openEntry(entry) {
-  if (entry.isDir) navigate(entry.path)
-  else preview(entry)
+  if (entry.isDir) return navigate(entry.path)
+  if (isImageEntry(entry) && entry.size <= IMAGE_PREVIEW_LIMIT) return previewImage(entry)
+  openEditor(entry)
+}
+
+function selectAll() {
+  if (!state.session) return
+  state.selection = new Set(visibleEntries().map((entry) => entry.path))
+  updateSelectionClasses()
+  renderStatus()
 }
 
 // ---------------------------------------------------------------------------
-// Preview / editor
+// Preview / text editor / properties
 // ---------------------------------------------------------------------------
 
-async function preview(entry) {
+const IMAGE_PREVIEW_LIMIT = 12 * 1024 * 1024
+const EDITOR_READ_LIMIT = 8 * 1024 * 1024
+const TAB_WIDTH = 2
+let editorSeq = 0
+
+function isImageEntry(entry) {
+  return IMAGE_EXT.has(extension(entry.name))
+}
+
+function closeButton(modal) {
+  return el('button', { class: 'btn', text: 'Close', onclick: () => modal.close() })
+}
+
+function downloadButton(entry) {
+  return el('button', { class: 'btn primary', text: 'Download', onclick: () => downloadEntries([entry]) })
+}
+
+async function previewImage(entry) {
   if (!state.session) return
-  const ext = extension(entry.name)
-  const isImage = IMAGE_EXT.has(ext)
-  const modal = openModal({ title: entry.name, subtitle: formatSize(entry.size), body: el('div', { class: 'muted', text: 'loading…' }), wide: true })
+  let objectUrl = ''
+  const modal = openModal({
+    title: entry.name,
+    subtitle: `${formatSize(entry.size)} · ${formatPerm(entry.perm || 0, false)}`,
+    body: el('div', { class: 'muted', text: 'loading image…' }),
+    wide: true,
+    onClose: () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    },
+  })
 
   try {
-    if (isImage && entry.size <= 12 * 1024 * 1024) {
-      const blob = await downloadBlob({ sessionId: state.session.id, path: entry.path })
-      const url = URL.createObjectURL(blob)
-      const wrap = el('div', { class: 'modal-body preview-body' }, el('div', { class: 'preview-image-wrap' }, el('img', { src: url, alt: entry.name })))
-      modal.modal.replaceChild(wrap, modal.modal.querySelector('.modal-body'))
-      modal.modal.append(
-        el(
-          'div',
-          { class: 'modal-footer' },
-          el('button', { class: 'btn', text: 'Close', onclick: () => modal.close() }),
-          el('button', { class: 'btn primary', text: 'Download', onclick: () => downloadEntries([entry]) })
-        )
-      )
-      return
-    }
-
-    const data = await backend.read(state.session.id, entry.path)
-    if (data.binary) {
-      const body = el(
-        'div',
-        { class: 'modal-body' },
-        el('div', { class: 'muted', text: 'Binary file — preview is not available.' })
-      )
-      modal.modal.replaceChild(body, modal.modal.querySelector('.modal-body'))
-      modal.modal.append(
-        el(
-          'div',
-          { class: 'modal-footer' },
-          el('button', { class: 'btn', text: 'Close', onclick: () => modal.close() }),
-          el('button', { class: 'btn primary', text: 'Download', onclick: () => downloadEntries([entry]) })
-        )
-      )
-      return
-    }
-
-    const textarea = el('textarea', { class: 'preview-text', spellcheck: 'false' })
-    textarea.value = data.text || ''
-    const note = data.truncated
-      ? el('div', { class: 'preview-note', text: `Showing the first 1 MiB of ${formatSize(data.size)} — saving is disabled.` })
-      : el('div', { class: 'preview-note', text: `${formatSize(data.size)} · ${data.mode}` })
-    const body = el('div', { class: 'modal-body preview-body' }, note, textarea)
-    modal.modal.replaceChild(body, modal.modal.querySelector('.modal-body'))
-
-    const save = el('button', { class: 'btn primary', text: 'Save', disabled: data.truncated === true })
-    save.addEventListener('click', async () => {
-      save.disabled = true
-      save.textContent = 'Saving…'
-      try {
-        await backend.write(state.session.id, entry.path, textarea.value)
-        toast(`Saved ${entry.name}`, 'success')
-        modal.close()
-        navigate(state.path)
-      } catch (error) {
-        toast(error.message, 'error')
-        save.disabled = false
-        save.textContent = 'Save'
-      }
-    })
-    const dirtyMark = () => {
-      save.textContent = 'Save *'
-    }
-    textarea.addEventListener('input', dirtyMark)
-    modal.modal.append(
+    const blob = await downloadBlob({ sessionId: state.session.id, path: entry.path })
+    objectUrl = URL.createObjectURL(blob)
+    modal.modal.replaceChild(
       el(
         'div',
-        { class: 'modal-footer' },
-        el('button', { class: 'btn', text: 'Close', onclick: () => modal.close() }),
-        el('button', { class: 'btn', text: 'Download', onclick: () => downloadEntries([entry]) }),
-        save
-      )
+        { class: 'modal-body preview-body' },
+        el('div', { class: 'preview-image-wrap' }, el('img', { src: objectUrl, alt: entry.name }))
+      ),
+      modal.modal.querySelector('.modal-body')
     )
+    modal.modal.append(el('div', { class: 'modal-footer' }, closeButton(modal), downloadButton(entry)))
   } catch (error) {
     toast(`Cannot open ${entry.name}: ${error.message}`, 'error')
     modal.close()
   }
+}
+
+function showBinaryNotice(entry, data) {
+  const modal = openModal({
+    title: entry.name,
+    subtitle: `${formatSize(data.size)} · binary`,
+    body: [
+      el('div', { class: 'muted', text: 'This file contains binary data, so the text editor stays read-only.' }),
+      el('dl', { class: 'props' },
+        el('dt', { text: 'Path' }),
+        el('dd', { text: entry.path }),
+        el('dt', { text: 'Permissions' }),
+        el('dd', { text: data.mode || formatPerm(entry.perm || 0, false) }),
+        el('dt', { text: 'Modified' }),
+        el('dd', { text: formatDate(data.modTime || entry.modTime) })
+      ),
+    ],
+  })
+  modal.modal.append(el('div', { class: 'modal-footer' }, closeButton(modal), downloadButton(entry)))
+}
+
+async function openEditor(entry) {
+  if (!state.session) return
+  const sessionId = state.session.id
+
+  let data
+  try {
+    data = await backend.read(sessionId, entry.path, EDITOR_READ_LIMIT)
+  } catch (error) {
+    toast(`Cannot open ${entry.name}: ${error.message}`, 'error')
+    return
+  }
+  if (data.binary) {
+    showBinaryNotice(entry, data)
+    return
+  }
+
+  let saved = data.text || ''
+  let dirty = false
+  let saving = false
+  let gutterLines = 0
+
+  const gutter = el('pre', { class: 'editor-gutter', 'aria-hidden': 'true' })
+  const input = el('textarea', {
+    class: 'editor-input',
+    spellcheck: 'false',
+    wrap: 'off',
+    'aria-label': `Editing ${entry.name}`,
+    readonly: data.editable ? undefined : true,
+  })
+  input.value = saved
+
+  const shell = el('div', { class: `editor${data.editable ? '' : ' readonly'}` }, gutter, input)
+  const position = el('span', { class: 'editor-pos', text: '1:1' })
+  const dirtyMark = el('span', { class: 'editor-dirty' })
+  const saveBtn = el('button', { class: 'btn primary', text: 'Save', disabled: true, title: 'Ctrl+S' })
+  const wrapId = `editor-wrap-${++editorSeq}`
+  const wrapBox = el('input', { type: 'checkbox', id: wrapId, class: 'editor-wrap-box' })
+
+  const toolbar = el(
+    'div',
+    { class: 'editor-toolbar' },
+    position,
+    dirtyMark,
+    el('span', { class: 'spacer' }),
+    data.truncated
+      ? el('span', { class: 'editor-note', text: `showing the first ${formatSize(EDITOR_READ_LIMIT)} of ${formatSize(data.size)} — read only` })
+      : el('span', { class: 'editor-note', text: `${formatSize(data.size)} · ${data.mode}` }),
+    el('label', { class: 'editor-wrap-label', for: wrapId }, wrapBox, el('span', { text: 'wrap' }))
+  )
+
+  const modal = openModal({
+    title: entry.name,
+    subtitle: entry.path,
+    wide: true,
+    modalClass: 'editor-modal',
+    bodyClass: 'editor-body',
+    body: el('div', { class: 'editor-stack' }, toolbar, shell),
+    footer: [el('button', { class: 'btn', text: 'Close', onclick: () => modal.close() }), saveBtn],
+    onBeforeClose: () => {
+      if (!dirty) return true
+      return confirmDialog(
+        'Discard changes?',
+        `${entry.name} has unsaved changes. Close the editor without saving?`,
+        'Discard'
+      )
+    },
+  })
+
+  const countLines = (value) => {
+    let lines = 1
+    for (let i = 0; i < value.length; i++) if (value.charCodeAt(i) === 10) lines++
+    return lines
+  }
+
+  const renderGutter = () => {
+    const lines = countLines(input.value)
+    if (lines === gutterLines) return
+    gutterLines = lines
+    let text = ''
+    for (let i = 1; i <= lines; i++) text += i === lines ? String(i) : `${i}\n`
+    gutter.textContent = text
+    gutter.scrollTop = input.scrollTop
+  }
+
+  const renderPosition = () => {
+    const upto = input.value.slice(0, input.selectionStart)
+    const row = upto.split('\n').length
+    const col = upto.length - upto.lastIndexOf('\n')
+    position.textContent = `${row}:${col}`
+  }
+
+  const setDirty = (value) => {
+    dirty = value
+    dirtyMark.textContent = value ? '● unsaved' : ''
+    saveBtn.disabled = !value || saving
+  }
+
+  const sync = () => {
+    renderGutter()
+    renderPosition()
+  }
+
+  const save = async () => {
+    if (!dirty || saving) return
+    saving = true
+    saveBtn.disabled = true
+    saveBtn.textContent = 'Saving…'
+    try {
+      const result = await backend.write(sessionId, entry.path, input.value)
+      saved = input.value
+      entry.size = result && typeof result.size === 'number' ? result.size : saved.length
+      entry.modTime = new Date().toISOString()
+      renderFiles()
+      toast(`Saved ${entry.name}`, 'success', 1800)
+    } catch (error) {
+      toast(`Save failed: ${error.message}`, 'error')
+    } finally {
+      saving = false
+      saveBtn.textContent = 'Save'
+      setDirty(input.value !== saved)
+    }
+  }
+
+  saveBtn.addEventListener('click', save)
+  wrapBox.addEventListener('change', () => shell.classList.toggle('wrap', wrapBox.checked))
+  input.addEventListener('scroll', () => {
+    gutter.scrollTop = input.scrollTop
+    gutter.scrollLeft = input.scrollLeft
+  })
+  input.addEventListener('input', () => {
+    setDirty(input.value !== saved)
+    sync()
+  })
+  for (const type of ['keyup', 'click', 'select']) input.addEventListener(type, renderPosition)
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab') {
+      event.preventDefault()
+      const start = input.selectionStart
+      const end = input.selectionEnd
+      input.setRangeText(' '.repeat(TAB_WIDTH), start, end, 'end')
+      setDirty(input.value !== saved)
+      sync()
+      return
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault()
+      event.stopPropagation()
+      save()
+    }
+  })
+
+  sync()
+  input.focus()
+  input.setSelectionRange(0, 0)
+}
+
+async function showProperties(entry) {
+  let info = entry
+  if (state.session) {
+    try {
+      info = { ...entry, ...(await backend.stat(state.session.id, entry.path)) }
+    } catch {
+      // fall back to the cached listing entry
+    }
+  }
+
+  let type = 'file'
+  if (info.isDir) type = 'folder'
+  else if (info.isSymlink) type = `symbolic link${info.target ? ` → ${info.target}` : ''}`
+
+  const rows = [
+    ['Name', info.name],
+    ['Path', info.path],
+    ['Type', type],
+    ['Size', info.isDir ? '—' : `${formatSize(info.size)} (${Number(info.size || 0).toLocaleString()} bytes)`],
+    ['Modified', info.modTime ? formatDate(info.modTime) : '—'],
+    ['Permissions', info.mode || formatPerm(info.perm || 0, info.isDir)],
+  ]
+
+  const grid = el('dl', { class: 'props' })
+  for (const [key, value] of rows) {
+    grid.append(el('dt', { text: key }), el('dd', { text: String(value) }))
+  }
+
+  const modal = openModal({
+    title: 'Properties',
+    subtitle: info.name,
+    body: grid,
+    footer: [
+      el('button', { class: 'btn', text: 'Copy path', onclick: () => copyText(info.path, 'Path copied') }),
+      el('button', { class: 'btn primary', text: 'Close', onclick: () => modal.close() }),
+    ],
+  })
+}
+
+async function copyText(text, message = 'Copied') {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text)
+      toast(message, 'success', 1600)
+      return
+    }
+  } catch {
+    /* fall through to the legacy path (file:// can deny the async API) */
+  }
+  const scratch = el('textarea', { class: 'clipboard-scratch', readonly: true })
+  scratch.value = text
+  document.body.append(scratch)
+  scratch.select()
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch {
+    ok = false
+  }
+  scratch.remove()
+  if (ok) toast(message, 'success', 1600)
+  else toast('Clipboard is not available', 'error', 4000)
 }
 
 // ---------------------------------------------------------------------------
@@ -1013,6 +1238,20 @@ async function uploadFiles(files) {
   navigate(state.path)
 }
 
+async function refreshSilently() {
+  if (!state.session) return
+  try {
+    const data = await backend.list(state.session.id, state.path)
+    state.entries = data.entries || []
+    const known = new Set(state.entries.map((entry) => entry.path))
+    state.selection = new Set([...state.selection].filter((p) => known.has(p)))
+    renderFiles()
+    renderStatus()
+  } catch (error) {
+    toast(`Refresh failed: ${error.message}`, 'error')
+  }
+}
+
 async function newFolder() {
   if (!state.session) return
   const name = await promptDialog({ title: 'New folder', label: 'Folder name', placeholder: 'logs', confirmLabel: 'Create' })
@@ -1020,7 +1259,28 @@ async function newFolder() {
   try {
     await backend.mkdir(state.session.id, joinPath(state.path, name))
     toast(`Created ${name}`, 'success', 2500)
-    navigate(state.path)
+    await refreshSilently()
+  } catch (error) {
+    toast(error.message, 'error')
+  }
+}
+
+async function createFile() {
+  if (!state.session) return
+  const name = await promptDialog({
+    title: 'New file',
+    label: 'File name',
+    placeholder: 'notes.txt',
+    confirmLabel: 'Create',
+  })
+  if (!name) return
+  const target = joinPath(state.path, name)
+  try {
+    await backend.write(state.session.id, target, '')
+    await refreshSilently()
+    const entry = visibleEntries().find((item) => item.path === target)
+    if (entry) openEditor(entry)
+    else toast(`Created ${name}`, 'success', 2500)
   } catch (error) {
     toast(error.message, 'error')
   }
@@ -1076,45 +1336,96 @@ async function deleteEntries(entries) {
 
 function hideContextMenu() {
   const menu = $('#context-menu')
+  if (menu.hidden) return
   menu.hidden = true
   clear(menu)
 }
 
-function showContextMenu(x, y) {
+// mode: 'row' for a file/folder selection, 'background' for empty table space.
+function showContextMenu(x, y, mode = 'row') {
   const menu = $('#context-menu')
   clear(menu)
-  const entries = selectedEntries()
-  if (!entries.length) return
-  const single = entries.length === 1 ? entries[0] : null
 
-  const item = (label, shortcut, action, danger = false) => {
-    const button = el(
-      'button',
-      { class: danger ? 'danger' : '', onclick: () => { hideContextMenu(); action() } },
-      el('span', { text: label }),
-      shortcut ? el('span', { class: 'kbd', text: shortcut }) : null
-    )
-    menu.append(button)
+  let entries = mode === 'row' ? selectedEntries() : []
+  if (mode === 'row' && entries.length === 0) mode = 'background'
+
+  const groups = [[]]
+  const group = () => groups[groups.length - 1]
+  const item = (label, { shortcut = '', action = null, danger = false, disabled = false } = {}) => {
+    group().push({ label, shortcut, action, danger, disabled })
+  }
+  const sep = () => {
+    if (group().length) groups.push([])
   }
 
-  if (single) {
-    item(single.isDir ? 'Open' : 'Preview', 'Enter', () => openEntry(single))
-    if (!single.isDir) item('Download', '', () => downloadEntries([single]))
-    menu.append(el('hr'))
-    item('Rename', 'F2', () => renameEntry(single))
+  if (mode === 'row') {
+    const single = entries.length === 1 ? entries[0] : null
+    const files = entries.filter((entry) => !entry.isDir)
+
+    if (single) {
+      if (single.isDir) item('Open', { shortcut: 'Enter', action: () => navigate(single.path) })
+      else if (isImageEntry(single) && single.size <= IMAGE_PREVIEW_LIMIT)
+        item('View image', { shortcut: 'Enter', action: () => previewImage(single) })
+      else item('Edit', { shortcut: 'Enter', action: () => openEditor(single) })
+
+      if (!single.isDir) item('Download', { action: () => downloadEntries([single]) })
+      sep()
+      item('Rename…', { shortcut: 'F2', action: () => renameEntry(single) })
+      item('Copy path', { action: () => copyText(single.path, 'Path copied') })
+      item('Copy name', { action: () => copyText(single.name, 'Name copied') })
+      sep()
+      item('Properties', { shortcut: 'Alt+Enter', action: () => showProperties(single) })
+      sep()
+      item('Delete', { shortcut: 'Del', danger: true, action: () => deleteEntries(entries) })
+    } else {
+      item(`Download ${files.length} file${files.length === 1 ? '' : 's'}`, {
+        disabled: files.length === 0,
+        action: () => downloadEntries(files),
+      })
+      sep()
+      item(`Copy ${entries.length} paths`, { action: () => copyText(entries.map((e) => e.path).join('\n'), 'Paths copied') })
+      item('Copy names', { action: () => copyText(entries.map((e) => e.name).join('\n'), 'Names copied') })
+      sep()
+      item(`Delete ${entries.length} items`, { shortcut: 'Del', danger: true, action: () => deleteEntries(entries) })
+    }
   } else {
-    item('Download selected', '', () => downloadEntries(entries))
-    menu.append(el('hr'))
+    const connected = Boolean(state.session)
+    item('New folder…', { shortcut: 'Ctrl+Shift+N', disabled: !connected, action: newFolder })
+    item('New file…', { disabled: !connected, action: createFile })
+    item('Upload files…', { shortcut: 'Ctrl+U', disabled: !connected, action: () => $('#file-input').click() })
+    sep()
+    item('Refresh', { shortcut: 'F5', action: () => (connected ? refreshSilently() : refreshHosts()) })
+    item('Select all', { shortcut: 'Ctrl+A', disabled: !connected || visibleEntries().length === 0, action: selectAll })
+    sep()
+    item('Properties', {
+      disabled: !connected,
+      action: () => showProperties({ name: state.path, path: state.path, isDir: true, size: 0, perm: 0 }),
+    })
   }
-  item('Copy path', '', () => {
-    const text = entries.map((entry) => entry.path).join('\n')
-    navigator.clipboard.writeText(text).then(
-      () => toast('Path copied', 'success', 1600),
-      () => toast('Clipboard is not available', 'error')
-    )
-  })
-  item('Delete', 'Del', () => deleteEntries(entries), true)
 
+  for (const items of groups) {
+    if (!items.length) continue
+    if (menu.childNodes.length) menu.append(el('hr'))
+    for (const entry of items) {
+      menu.append(
+        el(
+          'button',
+          {
+            class: entry.danger ? 'danger' : '',
+            disabled: entry.disabled,
+            onclick: () => {
+              hideContextMenu()
+              if (!entry.disabled && entry.action) entry.action()
+            },
+          },
+          el('span', { text: entry.label }),
+          entry.shortcut ? el('span', { class: 'kbd', text: entry.shortcut }) : null
+        )
+      )
+    }
+  }
+
+  if (!menu.childNodes.length) return
   menu.hidden = false
   const rect = menu.getBoundingClientRect()
   const left = Math.min(x, window.innerWidth - rect.width - 8)
@@ -1168,7 +1479,7 @@ function renderStatus() {
 
 function setupKeyboard() {
   document.addEventListener('keydown', (event) => {
-    if (activeModal) return
+    if (topModal()) return
     const inField = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement && document.activeElement.tagName)
 
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n' && !event.shiftKey) {
@@ -1183,7 +1494,7 @@ function setupKeyboard() {
     }
     if (event.key === 'F5') {
       event.preventDefault()
-      if (state.session) navigate(state.path)
+      if (state.session) refreshSilently()
       else refreshHosts()
       return
     }
@@ -1195,12 +1506,32 @@ function setupKeyboard() {
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a' && state.session) {
       event.preventDefault()
-      state.selection = new Set(visibleEntries().map((entry) => entry.path))
-      updateSelectionClasses()
-      renderStatus()
+      selectAll()
+      return
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'u' && state.session) {
+      event.preventDefault()
+      $('#file-input').click()
       return
     }
     if (!state.session) return
+
+    if (event.altKey && event.key === 'Enter') {
+      const entries = selectedEntries()
+      if (entries.length === 1) {
+        event.preventDefault()
+        showProperties(entries[0])
+      }
+      return
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'e') {
+      const entries = selectedEntries()
+      if (entries.length === 1 && !entries[0].isDir) {
+        event.preventDefault()
+        openEditor(entries[0])
+      }
+      return
+    }
 
     if (event.key === 'Delete' || (event.key === 'Backspace' && (event.metaKey || event.ctrlKey))) {
       event.preventDefault()
@@ -1239,8 +1570,17 @@ function setupKeyboard() {
   })
 
   window.addEventListener('blur', hideContextMenu)
+  window.addEventListener('resize', hideContextMenu)
   document.addEventListener('click', (event) => {
     if (!event.target.closest('#context-menu')) hideContextMenu()
+  })
+  $('#table-wrap').addEventListener('scroll', hideContextMenu, { passive: true })
+  // Right-clicking anywhere that is not a data row opens the folder menu.
+  $('#table-wrap').addEventListener('contextmenu', (event) => {
+    if (event.target.closest('#file-body tr')) return
+    event.preventDefault()
+    if (!state.session) return
+    showContextMenu(event.clientX, event.clientY, 'background')
   })
 }
 

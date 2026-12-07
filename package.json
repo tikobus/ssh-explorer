@@ -20,11 +20,14 @@
     "pack:asar": "node scripts/pack-asar.mjs",
     "dist": "node scripts/build-backend.mjs && electron-builder",
     "test": "cd go && go test ./... && go vet ./...",
+    "test:renderer": "node test/renderer.test.mjs",
+    "test:all": "npm run test && npm run test:renderer",
     "fmt": "cd go && gofmt -w ."
   },
   "devDependencies": {
     "@electron/asar": "^3.2.13",
-    "electron": "^31.7.0"
+    "electron": "^31.7.0",
+    "jsdom": "^25.0.1"
   },
   "build": {
     "appId": "dev.sshexplorer.app",

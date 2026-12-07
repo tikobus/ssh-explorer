@@ -55,6 +55,12 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      - name: Install dev dependencies (never downloads Chromium)
+        run: npm install --ignore-scripts --no-audit --no-fund
+
+      - name: Renderer smoke test (jsdom, no browser)
+        run: npm run test:renderer
+
       - name: Syntax check renderer + electron (no bundler, just parse)
         run: |
           for file in renderer/app.js renderer/api.js electron/main.js electron/preload.js; do
