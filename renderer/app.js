@@ -238,21 +238,27 @@ function closeModal() {
 
 function confirmDialog(title, message, confirmLabel = 'Delete') {
   return new Promise((resolve) => {
+    let settled = false
+    const finish = (value) => {
+      if (settled) return
+      settled = true
+      resolve(value)
+    }
     const footer = [
       el('button', {
         class: 'btn',
         text: 'Cancel',
         onclick: () => {
+          finish(false)
           modal.close()
-          resolve(false)
         },
       }),
       el('button', {
         class: 'btn danger-ghost',
         text: confirmLabel,
         onclick: () => {
+          finish(true)
           modal.close()
-          resolve(true)
         },
       }),
     ]
@@ -260,36 +266,48 @@ function confirmDialog(title, message, confirmLabel = 'Delete') {
       title,
       body: el('div', { class: 'muted', text: message }),
       footer,
-      onClose: () => resolve(false),
+      onClose: () => finish(false),
     })
   })
 }
 
 function promptDialog({ title, label, value = '', placeholder = '', confirmLabel = 'OK', hint }) {
   return new Promise((resolve) => {
+    let settled = false
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      resolve(result)
+    }
     const input = el('input', { type: 'text', value, placeholder, spellcheck: 'false' })
-    const body = el('div', { class: 'field' }, el('label', { text: label }), input, hint ? el('div', { class: 'hint', text: hint }) : null)
+    const body = el(
+      'div',
+      { class: 'field' },
+      el('label', { text: label }),
+      input,
+      hint ? el('div', { class: 'hint', text: hint }) : null
+    )
     const submit = () => {
       const result = input.value.trim()
       if (!result) {
         input.focus()
         return
       }
+      finish(result)
       modal.close()
-      resolve(result)
     }
     const footer = [
       el('button', {
         class: 'btn',
         text: 'Cancel',
         onclick: () => {
+          finish(null)
           modal.close()
-          resolve(null)
         },
       }),
       el('button', { class: 'btn primary', text: confirmLabel, onclick: submit }),
     ]
-    const modal = openModal({ title, body, footer, onClose: () => resolve(null) })
+    const modal = openModal({ title, body, footer, onClose: () => finish(null) })
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault()
