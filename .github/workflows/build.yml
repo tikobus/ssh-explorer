@@ -145,6 +145,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      # `gh` shells out to git to work out which repo and tag it is dealing with,
+      # and a job that never checks out has no .git at all:
+      #   failed to run git: fatal: not a git repository
+      # The files themselves come from the artifacts below, not from this tree.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
@@ -167,6 +175,8 @@ jobs:
       - name: Create or update the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Explicit, so the step never depends on the git remote of the checkout.
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         shell: bash
         run: |

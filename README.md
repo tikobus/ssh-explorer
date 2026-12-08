@@ -301,9 +301,10 @@ once (jsdom only — no Chromium).
   `windows/amd64`), all on `ubuntu-latest`: cross-compiles the backend, builds
   `app.asar`, uploads the Chromium-free artifact. No Electron download and no macOS
   runner involved — the asar is just an archive and Go cross-compiles every target.
-- `release` — tags only (`refs/tags/v*`), after `package-asar`: zips the five artifacts
-  and creates (or updates) the GitHub release with the `gh` CLI. This is the only job
-  with write permission.
+- `release` — tags only (`refs/tags/v*`), after `package-asar`: checks the tag out (the
+  `gh` CLI shells out to git to resolve the repo and the tag, so a bare job fails with
+  `failed to run git: fatal: not a git repository`), zips the five artifacts and creates
+  (or updates) the GitHub release. This is the only job with write permission.
 
 Builds on `main` stop after `package-asar` — the asar archives are attached to
 workflow runs, and only a tag turns them into a public release.

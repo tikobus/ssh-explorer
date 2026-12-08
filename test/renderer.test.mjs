@@ -595,6 +595,12 @@ check(
 )
 check('re-running a tag replaces the release assets', /gh release upload[^\n]*--clobber/.test(releaseJob))
 check('the release ships checksums too', /SHA256SUMS\.txt/.test(releaseJob))
+// `gh` calls git to resolve the repo and the tag. A job without a checkout dies with
+// "failed to run git: fatal: not a git repository" before it uploads anything.
+check(
+  'the release job has a git context for gh',
+  /- uses: actions\/checkout@v\d+/.test(releaseJob) && /GH_REPO: \$\{\{ github\.repository \}\}/.test(releaseJob),
+)
 
 const packSource = readFileSync(`${REPO}/scripts/pack-asar.mjs`, 'utf8')
 check('the asar packer picks the backend by target OS, not by host', /const targetOS = process\.env\.GOOS/.test(packSource))
