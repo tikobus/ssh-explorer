@@ -13,7 +13,7 @@
 // All palettes live in styles.css; this module only decides which one is active
 // by setting attributes on <html>:
 //
-//   data-theme="midnight|aurora|forest|violet|sakura|sunset|daylight"
+//   data-theme="daylight|paper|mint|lavender|midnight|aurora|forest|sunset"
 //   data-appearance="dark|light"   derived from the palette, for the rare rule
 //                                  that has to work for a whole side
 //   data-fx-gradient="1"           animated aurora wash behind the window
@@ -23,14 +23,16 @@
 // finish, and auto keeps tracking the system while you pick colours within the
 // side it resolved to. The choice is persisted in localStorage.
 
+// Four light palettes, then four dark ones; the picker renders in this order.
 export const THEMES = [
+  { id: 'daylight', label: { en: 'Daylight', zh: '日光' }, appearance: 'light' },
+  { id: 'paper', label: { en: 'Paper', zh: '纸白' }, appearance: 'light' },
+  { id: 'mint', label: { en: 'Mint', zh: '薄荷' }, appearance: 'light' },
+  { id: 'lavender', label: { en: 'Lavender', zh: '薰衣草' }, appearance: 'light' },
   { id: 'midnight', label: { en: 'Midnight', zh: '午夜蓝' }, appearance: 'dark' },
   { id: 'aurora', label: { en: 'Aurora', zh: '极光' }, appearance: 'dark' },
   { id: 'forest', label: { en: 'Forest', zh: '森林' }, appearance: 'dark' },
-  { id: 'violet', label: { en: 'Violet', zh: '紫罗兰' }, appearance: 'dark' },
-  { id: 'sakura', label: { en: 'Sakura', zh: '樱花' }, appearance: 'dark' },
   { id: 'sunset', label: { en: 'Sunset', zh: '日落' }, appearance: 'dark' },
-  { id: 'daylight', label: { en: 'Daylight', zh: '日光' }, appearance: 'light' },
 ]
 
 // The three appearances. The visible labels live in i18n.js (`sidebar.mode*`),

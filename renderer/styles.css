@@ -99,6 +99,109 @@
 
 /* --------------------------------------------------------------- palettes */
 
+/* Four light palettes first, then the dark ones; :root above *is* midnight, so
+   the dark group only lists the palettes that differ from it. Light palettes
+   carry the status and shadow overrides too, because the dark seeds are tuned
+   for a dark surface. */
+
+/* Light palettes need light form controls and scrollbars. Driven by the derived
+   attribute, so adding a light palette needs nothing else. */
+html[data-appearance="light"] {
+  color-scheme: light;
+}
+
+html[data-theme="daylight"] {
+  --bg-solid: #f5f7fb;
+  --bg-sidebar-solid: #eef1f8;
+  --bg-elev-solid: #ffffff;
+  --bg-elev2-solid: #eff3fa;
+  --bg-hover-solid: #e6ecf7;
+  --border-solid: #d6deeb;
+  --border-soft-solid: #e3e9f3;
+  --text: #1b2434;
+  --text-dim: #5a6879;
+  --text-faint: #8b97a8;
+  --accent: #2f6fed;
+  --accent-strong: #1f5bdb;
+  --accent-light: #5b8ff5;
+  --accent-ink: #ffffff;
+  --accent-2: #8b5cf6;
+  --accent-3: #0ea5b7;
+  --green: #1fa971;
+  --amber: #b5791b;
+  --red: #dc3d5b;
+  --shadow: 0 16px 36px rgba(23, 37, 63, 0.16);
+}
+
+html[data-theme="paper"] {
+  --bg-solid: #faf6ec;
+  --bg-sidebar-solid: #f3eee1;
+  --bg-elev-solid: #fffdf8;
+  --bg-elev2-solid: #f6f1e5;
+  --bg-hover-solid: #ece5d5;
+  --border-solid: #ded3bd;
+  --border-soft-solid: #ebe4d3;
+  --text: #2b2317;
+  --text-dim: #6a5f4c;
+  --text-faint: #8f836c;
+  --accent: #a85f0c;
+  --accent-strong: #8d4d05;
+  --accent-light: #c98a35;
+  --accent-ink: #ffffff;
+  --accent-2: #c2410c;
+  --accent-3: #6b7f2a;
+  --green: #1c8a5b;
+  --amber: #a2710c;
+  --red: #c43a4c;
+  --shadow: 0 16px 36px rgba(70, 53, 24, 0.16);
+}
+
+html[data-theme="mint"] {
+  --bg-solid: #f1f8f4;
+  --bg-sidebar-solid: #e7f2ec;
+  --bg-elev-solid: #ffffff;
+  --bg-elev2-solid: #edf6f1;
+  --bg-hover-solid: #e0efe7;
+  --border-solid: #cde2d7;
+  --border-soft-solid: #daebe2;
+  --text: #152720;
+  --text-dim: #4d6a5d;
+  --text-faint: #78988a;
+  --accent: #0a8562;
+  --accent-strong: #066d4e;
+  --accent-light: #33a682;
+  --accent-ink: #ffffff;
+  --accent-2: #2f9ec4;
+  --accent-3: #74962b;
+  --green: #128a5e;
+  --amber: #a4740f;
+  --red: #cc3b52;
+  --shadow: 0 16px 36px rgba(21, 51, 40, 0.16);
+}
+
+html[data-theme="lavender"] {
+  --bg-solid: #f6f4fc;
+  --bg-sidebar-solid: #eeebf9;
+  --bg-elev-solid: #ffffff;
+  --bg-elev2-solid: #f1eefb;
+  --bg-hover-solid: #e7e2f6;
+  --border-solid: #d7cfec;
+  --border-soft-solid: #e4dff4;
+  --text: #241d38;
+  --text-dim: #5e5480;
+  --text-faint: #8d86ab;
+  --accent: #7452d6;
+  --accent-strong: #5f3dc0;
+  --accent-light: #9a7ce8;
+  --accent-ink: #ffffff;
+  --accent-2: #b8499b;
+  --accent-3: #2f8fc4;
+  --green: #15835c;
+  --amber: #a3740e;
+  --red: #cf3f63;
+  --shadow: 0 16px 36px rgba(43, 32, 76, 0.16);
+}
+
 html[data-theme="aurora"] {
   --bg-solid: #07110f;
   --bg-sidebar-solid: #0a1614;
@@ -135,42 +238,6 @@ html[data-theme="forest"] {
   --accent-3: #14b8a6;
 }
 
-html[data-theme="violet"] {
-  --bg-solid: #0e0d17;
-  --bg-sidebar-solid: #131120;
-  --bg-elev-solid: #181629;
-  --bg-elev2-solid: #1f1c33;
-  --bg-hover-solid: #27233f;
-  --border-solid: #332d51;
-  --border-soft-solid: #25203c;
-  --text: #ece9fb;
-  --text-dim: #a9a1c9;
-  --text-faint: #7b729c;
-  --accent: #a78bfa;
-  --accent-strong: #8b5cf6;
-  --accent-ink: #150a2e;
-  --accent-2: #f472b6;
-  --accent-3: #60a5fa;
-}
-
-html[data-theme="sakura"] {
-  --bg-solid: #140f13;
-  --bg-sidebar-solid: #191216;
-  --bg-elev-solid: #1f171c;
-  --bg-elev2-solid: #281d23;
-  --bg-hover-solid: #33262c;
-  --border-solid: #45313a;
-  --border-soft-solid: #33252b;
-  --text: #fbe9ef;
-  --text-dim: #c3a3ae;
-  --text-faint: #92737e;
-  --accent: #ff7ab8;
-  --accent-strong: #f0569f;
-  --accent-ink: #2b0619;
-  --accent-2: #c084fc;
-  --accent-3: #fb7185;
-}
-
 html[data-theme="sunset"] {
   --bg-solid: #150f10;
   --bg-sidebar-solid: #1a1213;
@@ -187,30 +254,6 @@ html[data-theme="sunset"] {
   --accent-ink: #2a0f05;
   --accent-2: #f472b6;
   --accent-3: #fbbf24;
-}
-
-html[data-theme="daylight"] {
-  color-scheme: light;
-  --bg-solid: #f5f7fb;
-  --bg-sidebar-solid: #eef1f8;
-  --bg-elev-solid: #ffffff;
-  --bg-elev2-solid: #eff3fa;
-  --bg-hover-solid: #e6ecf7;
-  --border-solid: #d6deeb;
-  --border-soft-solid: #e3e9f3;
-  --text: #1b2434;
-  --text-dim: #5a6879;
-  --text-faint: #8b97a8;
-  --accent: #2f6fed;
-  --accent-strong: #1f5bdb;
-  --accent-light: #5b8ff5;
-  --accent-ink: #ffffff;
-  --accent-2: #8b5cf6;
-  --accent-3: #0ea5b7;
-  --green: #1fa971;
-  --amber: #b5791b;
-  --red: #dc3d5b;
-  --shadow: 0 16px 36px rgba(23, 37, 63, 0.16);
 }
 
 /* ------------------------------------------------------- finish: gradient */
@@ -1689,6 +1732,26 @@ html[data-appearance="light"] .empty-logo {
   box-shadow: 0 0 0 2px var(--bg-sidebar-solid), 0 0 0 3px var(--dot-1);
 }
 
+.theme-dot[data-theme="daylight"] {
+  --dot-1: #f5f7fb;
+  --dot-2: #2f6fed;
+}
+
+.theme-dot[data-theme="paper"] {
+  --dot-1: #faf6ec;
+  --dot-2: #a85f0c;
+}
+
+.theme-dot[data-theme="mint"] {
+  --dot-1: #f1f8f4;
+  --dot-2: #0a8562;
+}
+
+.theme-dot[data-theme="lavender"] {
+  --dot-1: #f6f4fc;
+  --dot-2: #7452d6;
+}
+
 .theme-dot[data-theme="midnight"] {
   --dot-1: #57a7ff;
   --dot-2: #8b5cf6;
@@ -1704,24 +1767,9 @@ html[data-appearance="light"] .empty-logo {
   --dot-2: #a3e635;
 }
 
-.theme-dot[data-theme="violet"] {
-  --dot-1: #a78bfa;
-  --dot-2: #f472b6;
-}
-
-.theme-dot[data-theme="sakura"] {
-  --dot-1: #ff7ab8;
-  --dot-2: #c084fc;
-}
-
 .theme-dot[data-theme="sunset"] {
   --dot-1: #ff8a5b;
   --dot-2: #f472b6;
-}
-
-.theme-dot[data-theme="daylight"] {
-  --dot-1: #f5f7fb;
-  --dot-2: #2f6fed;
 }
 
 /* The appearance chips and the finish chips are the same control, so they share
@@ -1863,14 +1911,14 @@ html[data-fx-glass="1"] .toast {
 }
 
 /* Light palettes need a darker hairline instead of a white one. */
-html[data-theme="daylight"][data-fx-glass="1"] .sidebar,
-html[data-theme="daylight"][data-fx-glass="1"] .topbar,
-html[data-theme="daylight"][data-fx-glass="1"] .statusbar,
-html[data-theme="daylight"][data-fx-glass="1"] .modal,
-html[data-theme="daylight"][data-fx-glass="1"] .context-menu {
+html[data-appearance="light"][data-fx-glass="1"] .sidebar,
+html[data-appearance="light"][data-fx-glass="1"] .topbar,
+html[data-appearance="light"][data-fx-glass="1"] .statusbar,
+html[data-appearance="light"][data-fx-glass="1"] .modal,
+html[data-appearance="light"][data-fx-glass="1"] .context-menu {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
-html[data-theme="daylight"][data-fx-glass="1"] .toast {
+html[data-appearance="light"][data-fx-glass="1"] .toast {
   box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }

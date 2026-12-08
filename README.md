@@ -41,9 +41,10 @@ build step, no bundler, no framework. Electron is only the window.
   light (the default), dark, or *auto*, which follows the OS `prefers-color-scheme`
   including while the app is running. Each side remembers its own last palette, so
   flipping light → dark → light returns you to the colours you were using.
-- **Seven colour themes** — midnight, aurora, forest, violet, sakura, sunset and a light
-  `daylight` palette. Swatches in the sidebar footer switch instantly; picking a palette
-  from the other side switches the appearance with it.
+- **Eight colour themes, four per side** — light: `daylight`, `paper`, `mint`,
+  `lavender`; dark: `midnight`, `aurora`, `forest`, `sunset`. The swatches in the
+  sidebar footer are grouped light-first and switch instantly; picking a palette from
+  the other side switches the appearance with it.
 - **Transparent logo** — the artwork ships without its white backdrop, so the mark floats
   on the sidebar and the empty state instead of sitting in a white tile. It swaps to a
   lightness-lifted twin on the dark side (see [Logo assets](#logo-assets)).
@@ -203,9 +204,9 @@ build/
   icon.png       1024px transparent app icon (electron-builder reads build/ by default)
 renderer/
   index.html     markup + strict CSP
-  logo.png       128px transparent logo, true colours (Daylight)
+  logo.png       128px transparent logo, true colours (light palettes)
   logo-dark.png  128px transparent logo, lightness-lifted (dark palettes)
-  styles.css     theme tokens + 7 palettes + gradient/glass finishes, no framework
+  styles.css     theme tokens + 8 palettes + gradient/glass finishes, no framework
   api.js         fetch/XHR wrappers with progress
   i18n.js        English / 简体中文 dictionaries + static DOM translation
   theme.js       appearance (light/dark/auto) + palette + finish selection, persisted
@@ -234,9 +235,9 @@ It keys the near-white backdrop out to alpha — colour content sits more than 1
 from white while the backdrop sits under 8, so the ramp only ever catches anti-aliased
 edges — and un-blends those edges so no pale halo survives the crop. Because the artwork
 is a *dark* mark designed for paper, it also writes a lightness-lifted twin (`L' = L^0.45`
-in HSL, i.e. hue and saturation preserved): on the six dark palettes the true colours lose
+in HSL, i.e. hue and saturation preserved): on the four dark palettes the true colours lose
 ~40% of their pixels to the background, the lifted twin ~4%. `styles.css` swaps the twin
-in with `content: url()` on `html[data-appearance="light"]` (i.e. Daylight), and
+in with `content: url()` on `html[data-appearance="light"]` (all four light palettes), and
 `build/icon.png` uses the lifted palette
 since the dock/taskbar can be either colour.
 
