@@ -555,18 +555,19 @@ check('CI avoids retired macOS runner images', staleMacOS.length === 0, macOSLab
 
 // The asar is just an archive and Go cross-compiles, so this job must not depend
 // on a macOS runner (comment lines mention macOS on purpose).
-const asarJob = workflowCode.slice(workflowCode.indexOf('  package-asar:'), workflowCode.indexOf('  installer:'))
+const asarJob = workflowCode.slice(workflowCode.indexOf('  package-asar:'))
 check(
   'the asar matrix runs on plain Linux runners',
   /runs-on: ubuntu-latest/.test(asarJob) && !/macos/i.test(asarJob),
 )
+check('no installer job: the asar package is the only artifact', !/\binstaller:/i.test(workflowCode))
 
 const packSource = readFileSync(`${REPO}/scripts/pack-asar.mjs`, 'utf8')
 check('the asar packer picks the backend by target OS, not by host', /const targetOS = process\.env\.GOOS/.test(packSource))
 
-// `npm run dist` called electron-builder for months while it was never declared as a
-// dependency, so CI failed with "sh: electron-builder: command not found". Anything a
-// script invokes has to be installed by `npm install`.
+// The `dist` script called electron-builder for months while it was never declared as
+// a dependency, so CI failed with "sh: electron-builder: command not found". Anything
+// a script invokes has to be installed by `npm install`.
 const pkgJson = JSON.parse(readFileSync(`${REPO}/package.json`, 'utf8'))
 const declared = new Set([
   ...Object.keys(pkgJson.dependencies || {}),
@@ -586,7 +587,7 @@ check(
   undeclared.length === 0,
   undeclared.length ? `missing: ${undeclared.join(' ')}` : [...invoked].join(' '),
 )
-check('the installers do not publish on their own', /--publish never/.test(pkgJson.scripts.dist))
+check('no installer toolchain is pulled in', !declared.has('electron-builder'))
 
 const failed = results.filter((r) => !r.ok)
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`)

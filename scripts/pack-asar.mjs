@@ -8,7 +8,8 @@
 //
 //   electron dist/app.asar
 //
-// Nothing is downloaded here: electron-builder / Electron itself are optional.
+// Nothing is downloaded here: @electron/asar is the only dependency involved and
+// Electron itself is optional (any existing runtime can open the archive).
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'

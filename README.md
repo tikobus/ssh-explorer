@@ -103,7 +103,7 @@ npm run pack:asar
 produces
 
 ```
-dist/app.asar                     # main process + preload + renderer   (~90 KB)
+dist/app.asar                     # main process + preload + renderer   (~175 KB)
 dist/app.asar.unpacked/backend/   # native Go backend                    (~7 MB)
 dist/README.txt
 ```
@@ -114,22 +114,10 @@ Run it against any existing Electron install:
 electron dist/app.asar
 ```
 
-This is the same layout electron-builder produces, so the archive can also be dropped
-into an existing Electron app's `resources/` folder.
-
-### Installers (Electron included)
-
-Only needed when you want a self-contained `.dmg` / `.exe` / `.AppImage`:
-
-```bash
-npm install            # this does download the Electron runtime
-npm run dist
-```
-
-`electron-builder` is a devDependency, so `npm install --ignore-scripts` installs it
-too (it is pure JS plus prebuilt `app-builder` binaries, no postinstall needed) even
-though the Electron runtime is skipped. `dist` passes `--publish never`: releases are
-attached by the workflow, so electron-builder must not try to upload on its own.
+The archive is just a file plus a native backend next to it, so it can also be dropped
+into an existing Electron app's `resources/` folder. There is no installer toolchain:
+no `.dmg`, `.exe` or `.AppImage` is produced, and `electron-builder` is not a
+dependency, so `npm install --ignore-scripts` never pulls one in.
 
 ## Browser-only development
 
@@ -206,7 +194,7 @@ electron/
   main.js        backend discovery/spawn, token, window, IPC
   preload.js     window.sshExplorer bridge (sandboxed, contextIsolation)
 build/
-  icon.png       1024px transparent app icon (electron-builder reads build/ by default)
+  icon.png       1024px transparent app icon (window/dock icon, see main.js appIcon())
 renderer/
   index.html     markup + strict CSP
   logo.png       128px transparent logo, true colours (light palettes)
@@ -290,15 +278,13 @@ once (jsdom only — no Chromium).
   `windows/amd64`), all on `ubuntu-latest`: cross-compiles the backend, builds
   `app.asar`, uploads the Chromium-free artifact. No Electron download and no macOS
   runner involved — the asar is just an archive and Go cross-compiles every target.
-- `installer` — on `v*` tags: full installers via electron-builder and attaches them to
-  the GitHub release. Matrix is `macos-15` (arm64), `macos-15-intel` (x64),
-  `ubuntu-latest`, `windows-latest`, built natively because the Go backend is a native
-  binary and electron-builder only packages the host arch.
+  This is the only artifact the workflow produces.
 
-> GitHub retired the `macos-14` runner image, which now resolves to a configuration
-> that cannot be provisioned (`The configuration 'macos-14-arm64-us-default' is not
-> supported`). The surviving macOS labels are `macos-15` / `macos-latest` (arm64) and
-> `macos-15-intel` (Intel).
+> Runner labels worth knowing, since they get retired: the macOS images are `macos-15`
+> / `macos-latest` (arm64) and `macos-15-intel` (x64); `macos-14` now resolves to a
+> configuration that cannot be provisioned (`The configuration
+> 'macos-14-arm64-us-default' is not supported`). The workflow needs no macOS runner at
+> all, but the check in `test/renderer.test.mjs` keeps retired labels out.
 
 ## Security notes
 

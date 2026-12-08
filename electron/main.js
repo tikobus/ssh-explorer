@@ -35,7 +35,7 @@ function candidateBackendPaths() {
   candidates.push(path.join(path.dirname(appPath), 'app.asar.unpacked', 'backend', name))
   candidates.push(path.join(path.dirname(appPath), 'backend', name))
 
-  // electron-builder style packaging: <app>/resources/backend/<binary>
+  // packaged app resources folder: <app>/resources/backend/<binary>
   if (process.resourcesPath) candidates.push(path.join(process.resourcesPath, 'backend', name))
 
   // running straight from the repository (`npm start` / `electron .`)

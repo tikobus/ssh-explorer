@@ -17,7 +17,7 @@
 // Outputs:
 //   renderer/logo.png       transparent, true colours   (light themes)
 //   renderer/logo-dark.png  transparent, lifted         (the four dark themes)
-//   build/icon.png          transparent, lifted, 1024px (electron-builder)
+//   build/icon.png          transparent, lifted, 1024px (window + dock icon)
 //
 // ImageMagick does the decoding/encoding (and the trim + resize); the pixel maths
 // happens here. Re-run with:  node scripts/make-logo.mjs
