@@ -562,6 +562,15 @@ check(
 )
 check('no installer job: the asar package is the only artifact', !/\binstaller:/i.test(workflowCode))
 
+// GitHub force-runs old actions on Node 24 and prints "The following actions target
+// Node.js 20 but are being forced to run on Node.js 24". These four only left Node 20
+// behind in v7, so any lower pin brings the warning back.
+const NODE24_ACTIONS = ['actions/checkout', 'actions/setup-go', 'actions/setup-node', 'actions/upload-artifact']
+const stalePins = [...workflowCode.matchAll(/uses:\s+(\S+?)@v(\d+)/g)]
+  .filter(([, a, v]) => NODE24_ACTIONS.includes(a) && Number(v) < 7)
+  .map(([line]) => line.trim())
+check('CI actions use their Node 24 runtime majors', stalePins.length === 0, stalePins.join(' ') || 'all v7+')
+
 const packSource = readFileSync(`${REPO}/scripts/pack-asar.mjs`, 'utf8')
 check('the asar packer picks the backend by target OS, not by host', /const targetOS = process\.env\.GOOS/.test(packSource))
 

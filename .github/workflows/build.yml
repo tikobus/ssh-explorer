@@ -16,7 +16,8 @@ concurrency:
 
 env:
   GO_VERSION: '1.23'
-  NODE_VERSION: '20'
+  # Node 20 is end-of-life; the runner's own actions already run on Node 24.
+  NODE_VERSION: '24'
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -26,9 +27,9 @@ jobs:
     name: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: go/go.sum
@@ -51,7 +52,7 @@ jobs:
         working-directory: go
         run: go test -race -count=1 ./...
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -96,14 +97,14 @@ jobs:
       GOOS: ${{ matrix.goos }}
       GOARCH: ${{ matrix.goarch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: go/go.sum
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -125,7 +126,7 @@ jobs:
           cp dist/app.asar.unpacked/backend/* out/app.asar.unpacked/backend/
           cp dist/README.txt out/README.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ssh-explorer-asar-${{ matrix.goos }}-${{ matrix.goarch }}
           path: out
