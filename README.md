@@ -282,10 +282,18 @@ once (jsdom only — no Chromium).
 - `test` — gofmt, `go vet`, `go test -race`, JS syntax check, package.json validation,
   and the jsdom renderer smoke test.
 - `package-asar` — matrix (`darwin/arm64`, `darwin/amd64`, `linux/amd64`, `linux/arm64`,
-  `windows/amd64`): cross-compiles the backend, builds `app.asar`, uploads the
-  Chromium-free artifact. No Electron download involved.
+  `windows/amd64`), all on `ubuntu-latest`: cross-compiles the backend, builds
+  `app.asar`, uploads the Chromium-free artifact. No Electron download and no macOS
+  runner involved — the asar is just an archive and Go cross-compiles every target.
 - `installer` — on `v*` tags: full installers via electron-builder and attaches them to
-  the GitHub release.
+  the GitHub release. Matrix is `macos-15` (arm64), `macos-15-intel` (x64),
+  `ubuntu-latest`, `windows-latest`, built natively because the Go backend is a native
+  binary and electron-builder only packages the host arch.
+
+> GitHub retired the `macos-14` runner image, which now resolves to a configuration
+> that cannot be provisioned (`The configuration 'macos-14-arm64-us-default' is not
+> supported`). The surviving macOS labels are `macos-15` / `macos-latest` (arm64) and
+> `macos-15-intel` (Intel).
 
 ## Security notes
 

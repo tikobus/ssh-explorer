@@ -20,7 +20,10 @@ const stageDir = path.join(distDir, '.asar-stage')
 const unpackedDir = path.join(distDir, 'app.asar.unpacked')
 const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
 
-const binaryName = process.platform === 'win32' ? 'ssh-explorer-backend.exe' : 'ssh-explorer-backend'
+// The target platform, not the host: CI cross-packs a windows asar from Linux,
+// where the backend is still `ssh-explorer-backend.exe`.
+const targetOS = process.env.GOOS || (process.platform === 'win32' ? 'windows' : process.platform)
+const binaryName = targetOS === 'windows' ? 'ssh-explorer-backend.exe' : 'ssh-explorer-backend'
 const binaryPath = path.join(root, 'backend', binaryName)
 
 if (!existsSync(binaryPath)) {
@@ -67,7 +70,7 @@ await asar.createPackage(stageDir, path.join(distDir, 'app.asar'))
 
 mkdirSync(path.join(unpackedDir, 'backend'), { recursive: true })
 cpSync(binaryPath, path.join(unpackedDir, 'backend', binaryName))
-if (process.platform !== 'win32') {
+if (targetOS !== 'windows') {
   execFileSync('chmod', ['755', path.join(unpackedDir, 'backend', binaryName)])
 }
 

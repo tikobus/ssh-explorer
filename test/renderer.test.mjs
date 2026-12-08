@@ -540,6 +540,30 @@ check(
   daylightBg && daylightBg[1],
 )
 
+// --- CI wiring ------------------------------------------------------------
+// GitHub retires macOS images without warning and an unsupported label fails the
+// job with "The configuration '<image>-arm64-us-default' is not supported", which
+// reads like a permissions problem. Pin the labels we are allowed to ask for.
+const workflow = readFileSync(`${REPO}/.github/workflows/build.yml`, 'utf8')
+const workflowCode = workflow.replace(/^\s*#.*$/gm, '') // the comments explain the labels too
+const macOSLabels = [...workflowCode.matchAll(/\bmacos-[\w.-]+/g)].map((m) => m[0])
+const staleMacOS = macOSLabels.filter((label) => {
+  const pinned = label.match(/^macos-(\d+)$/)
+  return pinned && Number(pinned[1]) < 15
+})
+check('CI avoids retired macOS runner images', staleMacOS.length === 0, macOSLabels.join(' '))
+
+// The asar is just an archive and Go cross-compiles, so this job must not depend
+// on a macOS runner (comment lines mention macOS on purpose).
+const asarJob = workflowCode.slice(workflowCode.indexOf('  package-asar:'), workflowCode.indexOf('  installer:'))
+check(
+  'the asar matrix runs on plain Linux runners',
+  /runs-on: ubuntu-latest/.test(asarJob) && !/macos/i.test(asarJob),
+)
+
+const packSource = readFileSync(`${REPO}/scripts/pack-asar.mjs`, 'utf8')
+check('the asar packer picks the backend by target OS, not by host', /const targetOS = process\.env\.GOOS/.test(packSource))
+
 const failed = results.filter((r) => !r.ok)
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`)
 process.exit(failed.length ? 1 : 0)
