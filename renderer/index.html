@@ -7,7 +7,7 @@
       content="default-src 'self'; connect-src http://127.0.0.1:* http://localhost:*; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SSH Explorer</title>
+    <title data-i18n="app.title">SSH Explorer</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -20,17 +20,74 @@
             <div class="brand-title">SSH Explorer</div>
             <div class="brand-sub" id="brand-sub">~/.ssh/config</div>
           </div>
-          <button id="btn-add-host" class="icon-btn" title="New connection (Ctrl+N)">+</button>
+          <button id="btn-add-host" class="icon-btn" title="New connection (Ctrl+N)" data-i18n-title="sidebar.addTitle">+</button>
         </div>
 
         <div class="search-wrap">
-          <input id="host-search" type="search" placeholder="Search hosts…" autocomplete="off" spellcheck="false" />
+          <input
+            id="host-search"
+            type="search"
+            placeholder="Search hosts…"
+            data-i18n-placeholder="sidebar.search"
+            autocomplete="off"
+            spellcheck="false"
+          />
         </div>
 
-        <div class="host-list" id="host-list" role="listbox" aria-label="SSH hosts"></div>
+        <div class="host-list" id="host-list" role="listbox" aria-label="SSH hosts" data-i18n-aria-label="sidebar.listAria"></div>
 
         <div class="sidebar-footer">
-          <button id="btn-reload-hosts" class="link-btn" title="Re-read ssh config from disk">Reload config</button>
+          <div class="theme-row">
+            <span class="lang-label" data-i18n="sidebar.theme">Theme</span>
+            <div
+              class="theme-swatches"
+              id="theme-swatches"
+              role="radiogroup"
+              aria-label="Theme"
+              data-i18n-aria-label="sidebar.themeAria"
+            ></div>
+          </div>
+          <div class="theme-row">
+            <span class="lang-label" data-i18n="sidebar.effects">Effects</span>
+            <div class="fx-chips" id="fx-chips" role="group" aria-label="Effects">
+              <button
+                type="button"
+                class="fx-chip"
+                data-fx="gradient"
+                aria-pressed="false"
+                data-i18n="sidebar.fxGradient"
+                data-i18n-title="sidebar.fxGradientTitle"
+              >
+                Gradient
+              </button>
+              <button
+                type="button"
+                class="fx-chip"
+                data-fx="glass"
+                aria-pressed="false"
+                data-i18n="sidebar.fxGlass"
+                data-i18n-title="sidebar.fxGlassTitle"
+              >
+                Glass
+              </button>
+            </div>
+          </div>
+          <label class="lang-row">
+            <span class="lang-label" data-i18n="sidebar.language">Language</span>
+            <select id="lang-select" class="lang-select">
+              <option value="en">English</option>
+              <option value="zh">中文</option>
+            </select>
+          </label>
+          <button
+            id="btn-reload-hosts"
+            class="link-btn"
+            title="Re-read ssh config from disk"
+            data-i18n="sidebar.reload"
+            data-i18n-title="sidebar.reloadTitle"
+          >
+            Reload config
+          </button>
           <div class="sidebar-meta" id="sidebar-meta"></div>
         </div>
       </aside>
@@ -40,23 +97,23 @@
         <header class="topbar">
           <div class="conn" id="conn-info">
             <span class="conn-dot" id="conn-dot"></span>
-            <span class="conn-label" id="conn-label">Not connected</span>
+            <span class="conn-label" id="conn-label" data-i18n="conn.notConnected">Not connected</span>
           </div>
           <div class="topbar-actions">
-            <button id="btn-up" class="btn" title="Parent directory (Alt+Up)">↑ Up</button>
-            <button id="btn-refresh" class="btn" title="Refresh (F5)">⟳</button>
-            <button id="btn-mkdir" class="btn" title="New folder (Ctrl+Shift+N)">+ Folder</button>
-            <button id="btn-upload" class="btn primary" title="Upload files">⇪ Upload</button>
-            <label class="toggle" title="Show dot files">
+            <button id="btn-up" class="btn" title="Parent directory (Alt+Up)" data-i18n="actions.up" data-i18n-title="actions.upTitle">↑ Up</button>
+            <button id="btn-refresh" class="btn" title="Refresh (F5)" data-i18n-title="actions.refreshTitle">⟳</button>
+            <button id="btn-mkdir" class="btn" title="New folder (Ctrl+Shift+N)" data-i18n="actions.newFolder" data-i18n-title="actions.newFolderTitle">+ Folder</button>
+            <button id="btn-upload" class="btn primary" title="Upload files" data-i18n="actions.upload" data-i18n-title="actions.uploadTitle">⇪ Upload</button>
+            <label class="toggle" title="Show dot files" data-i18n-title="actions.hiddenTitle">
               <input type="checkbox" id="toggle-hidden" />
-              <span>Hidden</span>
+              <span data-i18n="actions.hidden">Hidden</span>
             </label>
-            <button id="btn-disconnect" class="btn danger-ghost" title="Disconnect">Disconnect</button>
+            <button id="btn-disconnect" class="btn danger-ghost" title="Disconnect" data-i18n="actions.disconnect" data-i18n-title="actions.disconnectTitle">Disconnect</button>
           </div>
         </header>
 
         <div class="pathbar">
-          <nav class="crumbs" id="crumbs" aria-label="Current path"></nav>
+          <nav class="crumbs" id="crumbs" aria-label="Current path" data-i18n-aria-label="path.aria"></nav>
           <form class="path-form" id="path-form">
             <input id="path-input" type="text" spellcheck="false" autocomplete="off" placeholder="/" />
           </form>
@@ -66,24 +123,24 @@
           <table class="file-table" id="file-table">
             <thead>
               <tr>
-                <th class="col-name" data-sort="name">Name</th>
-                <th class="col-size" data-sort="size">Size</th>
-                <th class="col-time" data-sort="time">Modified</th>
-                <th class="col-perm" data-sort="perm">Permissions</th>
+                <th class="col-name" data-sort="name" data-i18n="table.name">Name</th>
+                <th class="col-size" data-sort="size" data-i18n="table.size">Size</th>
+                <th class="col-time" data-sort="time" data-i18n="table.time">Modified</th>
+                <th class="col-perm" data-sort="perm" data-i18n="table.perm">Permissions</th>
               </tr>
             </thead>
             <tbody id="file-body"></tbody>
           </table>
           <div class="empty" id="empty-state">
             <div class="empty-icon">⇅</div>
-            <h2 class="empty-title">Pick a host to begin</h2>
-            <p class="empty-text">
+            <h2 class="empty-title" data-i18n="empty.title">Pick a host to begin</h2>
+            <p class="empty-text" data-i18n="empty.text">
               Hosts are read from your local <code>~/.ssh/config</code> and log in silently with your
               ssh-agent and existing keys.
             </p>
-            <button class="btn primary" id="btn-empty-add">Add a connection</button>
+            <button class="btn primary" id="btn-empty-add" data-i18n="empty.add">Add a connection</button>
           </div>
-          <div class="drop-overlay" id="drop-overlay"><span>Drop files to upload</span></div>
+          <div class="drop-overlay" id="drop-overlay"><span data-i18n="drop.overlay">Drop files to upload</span></div>
         </section>
 
         <footer class="statusbar">

@@ -263,6 +263,46 @@ rowByName('pic.png').dispatchEvent(new window.MouseEvent('dblclick', { bubbles: 
 await tick(80)
 check('image file does not open text editor', !document.querySelector('.editor-modal'))
 
+// --- language switching ----------------------------------------------------
+const langSelect = $('#lang-select')
+check('language selector defaults to English', langSelect.value === 'en', langSelect.value)
+langSelect.value = 'zh'
+langSelect.dispatchEvent(new window.Event('change', { bubbles: true }))
+await tick(60)
+check('switching to Chinese translates the shell', $('#btn-up').textContent === '↑ 上级', $('#btn-up').textContent)
+check('document lang reflects Chinese', document.documentElement.lang === 'zh-CN', document.documentElement.lang)
+check('Chinese status summary', $('#status-items').textContent.includes('个文件'), $('#status-items').textContent)
+rowByName('note.txt').dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }))
+await tick(40)
+check('Chinese context menu labels', menuItems().some((i) => i.label === '编辑'), JSON.stringify(menuItems().map((i) => i.label)))
+document.body.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+langSelect.value = 'en'
+langSelect.dispatchEvent(new window.Event('change', { bubbles: true }))
+await tick(60)
+check('switching back restores English', $('#btn-up').textContent === '↑ Up', $('#btn-up').textContent)
+
+// --- theme palettes + finishes --------------------------------------------
+const swatches = () => $$('.theme-dot')
+const fxChips = () => $$('.fx-chip')
+check('sidebar exposes theme and effects rows', $$('.theme-row').length === 2, String($$('.theme-row').length))
+check('every palette has a swatch', swatches().length === 7, String(swatches().length))
+check('default theme is midnight', document.documentElement.dataset.theme === 'midnight', document.documentElement.dataset.theme)
+check('swatch has an accessible label', swatches().every((dot) => dot.getAttribute('aria-label')), JSON.stringify(swatches().map((dot) => dot.getAttribute('aria-label'))))
+
+swatches().find((dot) => dot.dataset.theme === 'violet').dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+await tick(40)
+check('clicking a swatch applies the palette', document.documentElement.dataset.theme === 'violet', document.documentElement.dataset.theme)
+check('active swatch is marked', swatches().find((dot) => dot.dataset.theme === 'violet').getAttribute('aria-checked') === 'true')
+check('theme choice is persisted', window.localStorage.getItem('sshx.theme') === 'violet', window.localStorage.getItem('sshx.theme'))
+
+check('both finishes start enabled', fxChips().every((chip) => chip.getAttribute('aria-pressed') === 'true'), JSON.stringify(fxChips().map((chip) => chip.getAttribute('aria-pressed'))))
+check('gradient finish marks the root element', document.documentElement.dataset.fxGradient === '1', document.documentElement.dataset.fxGradient)
+fxChips().find((chip) => chip.dataset.fx === 'glass').dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+await tick(40)
+check('toggling glass drops the root attribute', !document.documentElement.dataset.fxGlass, String(document.documentElement.dataset.fxGlass))
+check('glass chip reflects the new state', fxChips().find((chip) => chip.dataset.fx === 'glass').getAttribute('aria-pressed') === 'false')
+check('finish state is persisted', JSON.parse(window.localStorage.getItem('sshx.fx')).glass === false, window.localStorage.getItem('sshx.fx'))
+
 const failed = results.filter((r) => !r.ok)
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`)
 process.exit(failed.length ? 1 : 0)

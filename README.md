@@ -30,6 +30,16 @@ build step, no bundler, no framework. Electron is only the window.
 - **Properties dialog** — name, path, type, size, modified time, permissions.
 - Your own connections (`~/.ssh-explorer/hosts.json`, mode `0600`) live next to the
   config-derived ones, and win when aliases collide.
+- **English and 简体中文 UI** — pick the language in the sidebar footer; the choice is
+  remembered in `localStorage` and new sessions default to the browser language.
+- **Seven colour themes** — midnight, aurora, forest, violet, sakura, sunset and a light
+  `daylight` palette. Swatches in the sidebar footer switch instantly.
+- **Two finishes, freely combinable with any theme** — *gradient* paints an animated
+  aurora wash behind the translucent surfaces, *glass* turns the sidebar, top bar,
+  status bar, menus and dialogs into frosted glass via `backdrop-filter`.
+- Theming is pure CSS: every colour is a custom property on `:root`, so a theme is a
+  ~20-line block under `html[data-theme="…"]` and the finishes only re-derive the
+  surface tokens. `renderer/theme.js` just sets the attributes and persists the choice.
 
 ## Keyboard shortcuts
 
@@ -177,8 +187,10 @@ electron/
   preload.js     window.sshExplorer bridge (sandboxed, contextIsolation)
 renderer/
   index.html     markup + strict CSP
-  styles.css     dark theme, no framework
+  styles.css     theme tokens + 7 palettes + gradient/glass finishes, no framework
   api.js         fetch/XHR wrappers with progress
+  i18n.js        English / 简体中文 dictionaries + static DOM translation
+  theme.js       palette + finish selection, persisted in localStorage
   app.js         all UI behaviour
 scripts/
   build-backend.mjs  cross-compile Go (no CGO)
@@ -205,8 +217,9 @@ recursive delete, saved hosts, disconnect.
 `test/renderer.test.mjs` loads the real `renderer/index.html` + `app.js` in jsdom
 against an in-memory fake backend and drives the UI: connect, listing, editor (gutter,
 dirty state, Tab, `Ctrl+S`, unsaved-changes guard with nested modals), row/folder/
-multi-select/background context menus, properties, and keyboard shortcuts. It needs
-`npm install --ignore-scripts` once (jsdom only — no Chromium).
+multi-select/background context menus, properties, keyboard shortcuts, English/Chinese
+switching, and theme/finish selection (attribute on `<html>` + `localStorage`
+persistence). It needs `npm install --ignore-scripts` once (jsdom only — no Chromium).
 
 ## CI
 

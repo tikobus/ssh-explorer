@@ -1,5 +1,7 @@
 // SSH Explorer renderer. Plain ES modules - no bundler, no build step.
 import { initConfig, backend, uploadFile, downloadBlob } from './api.js'
+import { t, getLang, setLang, initI18n, applyStaticTranslations, LANGS } from './i18n.js'
+import { initTheme, getTheme, getFx, setTheme, setFx, themeLabel, THEMES } from './theme.js'
 
 const $ = (selector) => document.querySelector(selector)
 
@@ -147,8 +149,11 @@ function toast(message, kind = 'info', timeout = 5200) {
 function addTransfer(name, kind) {
   const id = Math.random().toString(36).slice(2)
   const bar = el('div', { style: 'width:0%' })
-  const pct = el('span', { class: 'transfer-pct', text: kind === 'upload' ? 'uploading' : 'download' })
-  const status = el('div', { class: 'transfer-status', text: 'starting…' })
+  const pct = el('span', {
+    class: 'transfer-pct',
+    text: kind === 'upload' ? t('transfer.uploading') : t('transfer.download'),
+  })
+  const status = el('div', { class: 'transfer-status', text: t('transfer.starting') })
   const node = el(
     'div',
     { class: 'transfer' },
@@ -167,7 +172,8 @@ function updateTransfer(transfer, ratio) {
   const percent = Math.max(0, Math.min(1, ratio)) * 100
   transfer.bar.style.width = `${percent.toFixed(1)}%`
   transfer.pct.textContent = `${percent.toFixed(0)}%`
-  transfer.status.textContent = transfer.kind === 'upload' ? 'uploading…' : 'downloading…'
+  transfer.status.textContent =
+    transfer.kind === 'upload' ? t('transfer.uploadingEllipsis') : t('transfer.downloadingEllipsis')
 }
 
 function finishTransfer(transfer, error) {
@@ -175,10 +181,10 @@ function finishTransfer(transfer, error) {
   if (error) {
     transfer.bar.style.width = '100%'
     transfer.status.textContent = String(error.message || error)
-    transfer.pct.textContent = 'failed'
+    transfer.pct.textContent = t('transfer.failed')
   } else {
     transfer.bar.style.width = '100%'
-    transfer.status.textContent = 'done'
+    transfer.status.textContent = t('transfer.done')
     transfer.pct.textContent = '100%'
   }
   state.transfers.delete(transfer.id)
@@ -225,7 +231,7 @@ function openModal({ title, subtitle, body, footer, wide = false, modalClass = '
     { class: 'modal-header' },
     el('div', { class: 'modal-title', text: title }),
     subtitle ? el('div', { class: 'modal-sub', text: subtitle }) : null,
-    el('button', { class: 'icon-btn', title: 'Close', text: '×', onclick: () => close() })
+    el('button', { class: 'icon-btn', title: t('common.close'), text: '×', onclick: () => close() })
   )
 
   modal.append(header)
@@ -253,7 +259,7 @@ function closeModal() {
   if (top) top.close()
 }
 
-function confirmDialog(title, message, confirmLabel = 'Delete') {
+function confirmDialog(title, message, confirmLabel = t('common.delete')) {
   return new Promise((resolve) => {
     let settled = false
     const finish = (value) => {
@@ -264,7 +270,7 @@ function confirmDialog(title, message, confirmLabel = 'Delete') {
     const footer = [
       el('button', {
         class: 'btn',
-        text: 'Cancel',
+        text: t('common.cancel'),
         onclick: () => {
           finish(false)
           modal.close()
@@ -288,7 +294,7 @@ function confirmDialog(title, message, confirmLabel = 'Delete') {
   })
 }
 
-function promptDialog({ title, label, value = '', placeholder = '', confirmLabel = 'OK', hint }) {
+function promptDialog({ title, label, value = '', placeholder = '', confirmLabel = t('dialog.ok'), hint }) {
   return new Promise((resolve) => {
     let settled = false
     const finish = (result) => {
@@ -316,7 +322,7 @@ function promptDialog({ title, label, value = '', placeholder = '', confirmLabel
     const footer = [
       el('button', {
         class: 'btn',
-        text: 'Cancel',
+        text: t('common.cancel'),
         onclick: () => {
           finish(null)
           modal.close()
@@ -359,14 +365,18 @@ async function refreshHosts({ silent = false } = {}) {
       toast(state.warnings[0], 'error', 8000)
     }
   } catch (error) {
-    toast(`Cannot read hosts: ${error.message}`, 'error', 9000)
+    toast(t('hosts.readError', { error: error.message }), 'error', 9000)
   }
 }
 
 function renderHostMeta() {
   $('#brand-sub').textContent = state.configPath || '~/.ssh/config'
   const meta = $('#sidebar-meta')
-  meta.textContent = `${state.hosts.length} host${state.hosts.length === 1 ? '' : 's'} · ${state.knownHostsPath || 'no known_hosts'}`
+  const knownHosts = state.knownHostsPath || t('hosts.noKnownHosts')
+  meta.textContent = t(state.hosts.length === 1 ? 'hosts.metaOne' : 'hosts.meta', {
+    count: state.hosts.length,
+    knownHosts,
+  })
   meta.title = meta.textContent
 }
 
@@ -390,13 +400,13 @@ function renderHosts() {
     list.append(
       el(
         'div',
-        { class: 'host-group-label', text: state.filter ? 'no matching host' : 'no hosts found' },
+        { class: 'host-group-label', text: state.filter ? t('hosts.noMatchTitle') : t('hosts.emptyTitle') },
         el('div', {
           class: 'sidebar-meta',
           style: 'text-transform:none;letter-spacing:0;padding-top:6px',
           text: state.filter
-            ? 'Try a different search term.'
-            : `Add a Host block to ${state.configPath}, or create a connection here.`,
+            ? t('hosts.noMatchText')
+            : t('hosts.emptyText', { path: state.configPath }),
         })
       )
     )
@@ -412,14 +422,14 @@ function renderHosts() {
     for (const host of items) list.append(hostRow(host))
   }
 
-  section('Saved in SSH Explorer', saved)
-  section('From ssh config', fromConfig)
+  section(t('hosts.sectionSaved'), saved)
+  section(t('hosts.sectionConfig'), fromConfig)
 }
 
 function hostRow(host) {
   const active = state.session && state.session.alias === host.alias
   const connecting = state.hostBusy === host.alias
-  const target = `${host.user || state.defaultUser || 'user'}@${host.hostName || host.alias}:${host.port || 22}`
+  const target = `${host.user || state.defaultUser || t('hosts.defaultUser')}@${host.hostName || host.alias}:${host.port || 22}`
 
   const row = el('button', {
     class: `host-item${active ? ' active' : ''}${connecting ? ' connecting' : ''}`,
@@ -435,28 +445,32 @@ function hostRow(host) {
       'div',
       { class: 'host-body' },
       el('div', { class: 'host-alias', text: host.alias }),
-      el('div', { class: 'host-target', text: connecting ? 'connecting…' : target })
+      el('div', { class: 'host-target', text: connecting ? t('hosts.connecting') : target })
     )
   )
 
-  if (host.proxyJump) row.append(el('span', { class: 'host-badge', text: 'jump' }))
-  else if (host.source === 'custom') row.append(el('span', { class: 'host-badge', text: 'saved' }))
+  if (host.proxyJump) row.append(el('span', { class: 'host-badge', text: t('hosts.badgeJump') }))
+  else if (host.source === 'custom') row.append(el('span', { class: 'host-badge', text: t('hosts.badgeSaved') }))
 
   if (host.source === 'custom') {
     row.append(
       el('span', {
         class: 'host-delete',
-        title: 'Remove saved connection',
+        title: t('hosts.removeTitle'),
         role: 'button',
         text: '×',
         onclick: async (event) => {
           event.stopPropagation()
-          const ok = await confirmDialog('Remove connection', `Remove "${host.alias}" from SSH Explorer? Your ~/.ssh/config is untouched.`, 'Remove')
+          const ok = await confirmDialog(
+            t('hosts.removeConfirmTitle'),
+            t('hosts.removeConfirmBody', { alias: host.alias }),
+            t('hosts.removeAction')
+          )
           if (!ok) return
           try {
             await backend.deleteHost(host.alias)
             if (state.session && state.session.alias === host.alias) await disconnect({ keepPath: true })
-            toast(`Removed ${host.alias}`, 'success')
+            toast(t('hosts.removed', { alias: host.alias }), 'success')
             await refreshHosts({ silent: true })
           } catch (error) {
             toast(error.message, 'error')
@@ -489,25 +503,30 @@ function openHostForm(prefill = {}) {
   const text = (key, placeholder) =>
     el('input', { type: 'text', value: values[key], placeholder, spellcheck: 'false', autocomplete: 'off' })
 
-  const aliasInput = text('alias', 'my-server')
-  const hostInput = text('hostName', '10.0.0.5 or example.com')
-  const userInput = text('user', state.defaultUser || 'root')
+  const aliasInput = text('alias', t('hostForm.aliasPlaceholder'))
+  const hostInput = text('hostName', t('hostForm.hostNamePlaceholder'))
+  const userInput = text('user', state.defaultUser || t('hostForm.userPlaceholder'))
   const portInput = el('input', { type: 'number', value: String(values.port), min: '1', max: '65535' })
-  const identityInput = text('identityFile', '~/.ssh/id_ed25519')
-  const jumpInput = text('proxyJump', 'bastion  (optional)')
-  const noteInput = text('note', 'what is this box for?')
-  const passInput = el('input', { type: 'password', placeholder: 'optional, stored in ~/.ssh-explorer/hosts.json', autocomplete: 'off' })
+  const identityInput = text('identityFile', t('hostForm.identityPlaceholder'))
+  const jumpInput = text('proxyJump', t('hostForm.proxyJumpPlaceholder'))
+  const noteInput = text('note', t('hostForm.notePlaceholder'))
+  const passInput = el('input', { type: 'password', placeholder: t('hostForm.passphrasePlaceholder'), autocomplete: 'off' })
 
   const body = el(
     'div',
     { style: 'display:flex;flex-direction:column;gap:12px' },
-    el('div', { class: 'field-row' }, field('alias', 'Alias', aliasInput, 'How this host shows up in the sidebar.'), field('port', 'Port', portInput)),
-    field('hostName', 'Host name', hostInput, 'Address the SSH client connects to.'),
-    field('user', 'User', userInput),
-    field('identityFile', 'Identity file', identityInput, 'Leave empty to use ssh-agent and the default keys (~/.ssh/id_ed25519, id_rsa, …).'),
-    field('proxyJump', 'Proxy jump', jumpInput, 'Connect through another host (ProxyJump).'),
-    field('note', 'Note', noteInput),
-    field('passphrase', 'Key passphrase', passInput, 'Only needed for encrypted keys that are not handled by ssh-agent. Stored with 0600 permissions.')
+    el(
+      'div',
+      { class: 'field-row' },
+      field('alias', t('hostForm.alias'), aliasInput, t('hostForm.aliasHint')),
+      field('port', t('hostForm.port'), portInput)
+    ),
+    field('hostName', t('hostForm.hostName'), hostInput, t('hostForm.hostNameHint')),
+    field('user', t('hostForm.user'), userInput),
+    field('identityFile', t('hostForm.identityFile'), identityInput, t('hostForm.identityHint')),
+    field('proxyJump', t('hostForm.proxyJump'), jumpInput, t('hostForm.proxyJumpHint')),
+    field('note', t('hostForm.note'), noteInput),
+    field('passphrase', t('hostForm.passphrase'), passInput, t('hostForm.passphraseHint'))
   )
 
   const submit = async () => {
@@ -515,18 +534,18 @@ function openHostForm(prefill = {}) {
     const hostName = hostInput.value.trim()
     if (!alias) {
       aliasInput.focus()
-      toast('Alias is required', 'error')
+      toast(t('hostForm.aliasRequired'), 'error')
       return
     }
     if (!hostName) {
       hostInput.focus()
-      toast('Host name is required', 'error')
+      toast(t('hostForm.hostNameRequired'), 'error')
       return
     }
     const port = Number(portInput.value)
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
       portInput.focus()
-      toast('Port must be between 1 and 65535', 'error')
+      toast(t('hostForm.portRange'), 'error')
       return
     }
     const payload = {
@@ -545,7 +564,7 @@ function openHostForm(prefill = {}) {
       renderHosts()
       renderHostMeta()
       modal.close()
-      toast(`Saved ${alias}`, 'success')
+      toast(t('hostForm.saved', { alias }), 'success')
       const host = state.hosts.find((h) => h.alias === alias)
       if (host && prefill.connectAfter !== false) connectHost(host)
     } catch (error) {
@@ -554,13 +573,17 @@ function openHostForm(prefill = {}) {
   }
 
   const footer = [
-    el('button', { class: 'btn', text: 'Cancel', onclick: () => modal.close() }),
-    el('button', { class: 'btn primary', text: isEdit ? 'Save' : 'Save & connect', onclick: submit }),
+    el('button', { class: 'btn', text: t('common.cancel'), onclick: () => modal.close() }),
+    el('button', {
+      class: 'btn primary',
+      text: isEdit ? t('common.save') : t('hostForm.saveConnect'),
+      onclick: submit,
+    }),
   ]
 
   const modal = openModal({
-    title: isEdit ? `Edit ${prefill.alias}` : 'New connection',
-    subtitle: 'stored outside ~/.ssh/config',
+    title: isEdit ? t('hostForm.titleEdit', { alias: prefill.alias }) : t('hostForm.titleNew'),
+    subtitle: t('hostForm.subtitle'),
     body,
     footer,
   })
@@ -590,7 +613,7 @@ async function connectHost(host) {
       toast(data.session.authWarnings[0], 'error', 8000)
     }
   } catch (error) {
-    toast(`Cannot connect to ${host.alias}: ${error.message}`, 'error', 11000)
+    toast(t('hosts.connectError', { alias: host.alias, error: error.message }), 'error', 11000)
   } finally {
     state.hostBusy = null
     renderHosts()
@@ -640,7 +663,7 @@ function renderConn() {
   const label = $('#conn-label')
   if (!state.session) {
     dot.classList.remove('online')
-    label.textContent = 'Not connected'
+    label.textContent = t('conn.notConnected')
     return
   }
   const s = state.session
@@ -649,9 +672,17 @@ function renderConn() {
   label.append(
     el('strong', { text: s.alias }),
     ` — ${s.user}@${s.hostName}:${s.port}`,
-    el('span', { class: 'muted', text: `  ·  ${(s.authUsed || []).join(', ') || 'authenticated'}` })
+    el('span', {
+      class: 'muted',
+      text: `  ·  ${(s.authUsed || []).join(', ') || t('conn.authenticated')}`,
+    })
   )
-  label.title = `${s.alias} → ${s.user}@${s.hostName}:${s.port}\nconnected ${formatDate(s.connectedAt)}\nauth: ${(s.authUsed || []).join(', ')}`
+  label.title = t('conn.targetTitle', {
+    alias: s.alias,
+    target: `${s.user}@${s.hostName}:${s.port}`,
+    time: formatDate(s.connectedAt),
+    auth: (s.authUsed || []).join(', '),
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -678,7 +709,7 @@ async function navigate(target) {
     $('#btn-up').disabled = !parentOf(state.path)
     $('#table-wrap').scrollTop = 0
   } catch (error) {
-    toast(`Cannot list ${dir}: ${error.message}`, 'error', 9000)
+    toast(t('session.listError', { path: dir, error: error.message }), 'error', 9000)
     if (error.status === 404) {
       state.session = null
       renderConn()
@@ -752,9 +783,8 @@ function renderFiles() {
   if (!hasSession) {
     table.style.visibility = 'hidden'
     empty.hidden = false
-    empty.querySelector('.empty-title').textContent = 'Pick a host to begin'
-    empty.querySelector('.empty-text').textContent =
-      'Hosts are read from your local ~/.ssh/config and log in silently with your ssh-agent and existing keys.'
+    empty.querySelector('.empty-title').textContent = t('empty.title')
+    empty.querySelector('.empty-text').textContent = t('empty.text')
     $('#btn-empty-add').hidden = false
     return
   }
@@ -763,8 +793,8 @@ function renderFiles() {
   table.style.visibility = 'visible'
   empty.hidden = entries.length > 0
   if (!entries.length) {
-    empty.querySelector('.empty-title').textContent = 'Empty directory'
-    empty.querySelector('.empty-text').textContent = 'Nothing here yet. Drop files onto the window or use Upload.'
+    empty.querySelector('.empty-title').textContent = t('empty.directoryTitle')
+    empty.querySelector('.empty-text').textContent = t('empty.directoryText')
     $('#btn-empty-add').hidden = true
   }
 
@@ -866,11 +896,11 @@ function isImageEntry(entry) {
 }
 
 function closeButton(modal) {
-  return el('button', { class: 'btn', text: 'Close', onclick: () => modal.close() })
+  return el('button', { class: 'btn', text: t('common.close'), onclick: () => modal.close() })
 }
 
 function downloadButton(entry) {
-  return el('button', { class: 'btn primary', text: 'Download', onclick: () => downloadEntries([entry]) })
+  return el('button', { class: 'btn primary', text: t('common.download'), onclick: () => downloadEntries([entry]) })
 }
 
 async function previewImage(entry) {
@@ -879,7 +909,7 @@ async function previewImage(entry) {
   const modal = openModal({
     title: entry.name,
     subtitle: `${formatSize(entry.size)} · ${formatPerm(entry.perm || 0, false)}`,
-    body: el('div', { class: 'muted', text: 'loading image…' }),
+    body: el('div', { class: 'muted', text: t('editor.loadingImage') }),
     wide: true,
     onClose: () => {
       if (objectUrl) URL.revokeObjectURL(objectUrl)
@@ -899,7 +929,7 @@ async function previewImage(entry) {
     )
     modal.modal.append(el('div', { class: 'modal-footer' }, closeButton(modal), downloadButton(entry)))
   } catch (error) {
-    toast(`Cannot open ${entry.name}: ${error.message}`, 'error')
+    toast(t('editor.loadFailed', { name: entry.name, error: error.message }), 'error')
     modal.close()
   }
 }
@@ -907,15 +937,15 @@ async function previewImage(entry) {
 function showBinaryNotice(entry, data) {
   const modal = openModal({
     title: entry.name,
-    subtitle: `${formatSize(data.size)} · binary`,
+    subtitle: `${formatSize(data.size)} · ${t('editor.binaryTag')}`,
     body: [
-      el('div', { class: 'muted', text: 'This file contains binary data, so the text editor stays read-only.' }),
+      el('div', { class: 'muted', text: t('editor.binaryNotice') }),
       el('dl', { class: 'props' },
-        el('dt', { text: 'Path' }),
+        el('dt', { text: t('props.path') }),
         el('dd', { text: entry.path }),
-        el('dt', { text: 'Permissions' }),
+        el('dt', { text: t('props.permissions') }),
         el('dd', { text: data.mode || formatPerm(entry.perm || 0, false) }),
-        el('dt', { text: 'Modified' }),
+        el('dt', { text: t('props.modified') }),
         el('dd', { text: formatDate(data.modTime || entry.modTime) })
       ),
     ],
@@ -931,7 +961,7 @@ async function openEditor(entry) {
   try {
     data = await backend.read(sessionId, entry.path, EDITOR_READ_LIMIT)
   } catch (error) {
-    toast(`Cannot open ${entry.name}: ${error.message}`, 'error')
+    toast(t('editor.loadFailed', { name: entry.name, error: error.message }), 'error')
     return
   }
   if (data.binary) {
@@ -949,7 +979,7 @@ async function openEditor(entry) {
     class: 'editor-input',
     spellcheck: 'false',
     wrap: 'off',
-    'aria-label': `Editing ${entry.name}`,
+    'aria-label': t('editor.aria', { name: entry.name }),
     readonly: data.editable ? undefined : true,
   })
   input.value = saved
@@ -957,7 +987,7 @@ async function openEditor(entry) {
   const shell = el('div', { class: `editor${data.editable ? '' : ' readonly'}` }, gutter, input)
   const position = el('span', { class: 'editor-pos', text: '1:1' })
   const dirtyMark = el('span', { class: 'editor-dirty' })
-  const saveBtn = el('button', { class: 'btn primary', text: 'Save', disabled: true, title: 'Ctrl+S' })
+  const saveBtn = el('button', { class: 'btn primary', text: t('common.save'), disabled: true, title: 'Ctrl+S' })
   const wrapId = `editor-wrap-${++editorSeq}`
   const wrapBox = el('input', { type: 'checkbox', id: wrapId, class: 'editor-wrap-box' })
 
@@ -968,9 +998,15 @@ async function openEditor(entry) {
     dirtyMark,
     el('span', { class: 'spacer' }),
     data.truncated
-      ? el('span', { class: 'editor-note', text: `showing the first ${formatSize(EDITOR_READ_LIMIT)} of ${formatSize(data.size)} — read only` })
-      : el('span', { class: 'editor-note', text: `${formatSize(data.size)} · ${data.mode}` }),
-    el('label', { class: 'editor-wrap-label', for: wrapId }, wrapBox, el('span', { text: 'wrap' }))
+      ? el('span', {
+          class: 'editor-note',
+          text: t('editor.truncated', {
+            limit: formatSize(EDITOR_READ_LIMIT),
+            size: formatSize(data.size),
+          }),
+        })
+      : el('span', { class: 'editor-note', text: t('editor.meta', { size: formatSize(data.size), mode: data.mode }) }),
+    el('label', { class: 'editor-wrap-label', for: wrapId }, wrapBox, el('span', { text: t('editor.wrap') }))
   )
 
   const modal = openModal({
@@ -980,13 +1016,13 @@ async function openEditor(entry) {
     modalClass: 'editor-modal',
     bodyClass: 'editor-body',
     body: el('div', { class: 'editor-stack' }, toolbar, shell),
-    footer: [el('button', { class: 'btn', text: 'Close', onclick: () => modal.close() }), saveBtn],
+    footer: [el('button', { class: 'btn', text: t('common.close'), onclick: () => modal.close() }), saveBtn],
     onBeforeClose: () => {
       if (!dirty) return true
       return confirmDialog(
-        'Discard changes?',
-        `${entry.name} has unsaved changes. Close the editor without saving?`,
-        'Discard'
+        t('editor.discardTitle'),
+        t('editor.discardBody', { name: entry.name }),
+        t('editor.discardAction')
       )
     },
   })
@@ -1016,7 +1052,7 @@ async function openEditor(entry) {
 
   const setDirty = (value) => {
     dirty = value
-    dirtyMark.textContent = value ? '● unsaved' : ''
+    dirtyMark.textContent = value ? t('editor.dirty') : ''
     saveBtn.disabled = !value || saving
   }
 
@@ -1029,19 +1065,19 @@ async function openEditor(entry) {
     if (!dirty || saving) return
     saving = true
     saveBtn.disabled = true
-    saveBtn.textContent = 'Saving…'
+    saveBtn.textContent = t('common.saving')
     try {
       const result = await backend.write(sessionId, entry.path, input.value)
       saved = input.value
       entry.size = result && typeof result.size === 'number' ? result.size : saved.length
       entry.modTime = new Date().toISOString()
       renderFiles()
-      toast(`Saved ${entry.name}`, 'success', 1800)
+      toast(t('editor.saved', { name: entry.name }), 'success', 1800)
     } catch (error) {
-      toast(`Save failed: ${error.message}`, 'error')
+      toast(t('editor.saveFailed', { error: error.message }), 'error')
     } finally {
       saving = false
-      saveBtn.textContent = 'Save'
+      saveBtn.textContent = t('common.save')
       setDirty(input.value !== saved)
     }
   }
@@ -1089,17 +1125,26 @@ async function showProperties(entry) {
     }
   }
 
-  let type = 'file'
-  if (info.isDir) type = 'folder'
-  else if (info.isSymlink) type = `symbolic link${info.target ? ` → ${info.target}` : ''}`
+  let type = t('props.typeFile')
+  if (info.isDir) type = t('props.typeFolder')
+  else if (info.isSymlink)
+    type = info.target ? t('props.typeLinkTarget', { target: info.target }) : t('props.typeLink')
 
   const rows = [
-    ['Name', info.name],
-    ['Path', info.path],
-    ['Type', type],
-    ['Size', info.isDir ? '—' : `${formatSize(info.size)} (${Number(info.size || 0).toLocaleString()} bytes)`],
-    ['Modified', info.modTime ? formatDate(info.modTime) : '—'],
-    ['Permissions', info.mode || formatPerm(info.perm || 0, info.isDir)],
+    [t('props.name'), info.name],
+    [t('props.path'), info.path],
+    [t('props.type'), type],
+    [
+      t('props.size'),
+      info.isDir
+        ? '—'
+        : t('props.sizeValue', {
+            size: formatSize(info.size),
+            bytes: Number(info.size || 0).toLocaleString(),
+          }),
+    ],
+    [t('props.modified'), info.modTime ? formatDate(info.modTime) : '—'],
+    [t('props.permissions'), info.mode || formatPerm(info.perm || 0, info.isDir)],
   ]
 
   const grid = el('dl', { class: 'props' })
@@ -1108,17 +1153,21 @@ async function showProperties(entry) {
   }
 
   const modal = openModal({
-    title: 'Properties',
+    title: t('props.title'),
     subtitle: info.name,
     body: grid,
     footer: [
-      el('button', { class: 'btn', text: 'Copy path', onclick: () => copyText(info.path, 'Path copied') }),
-      el('button', { class: 'btn primary', text: 'Close', onclick: () => modal.close() }),
+      el('button', {
+        class: 'btn',
+        text: t('props.copyPath'),
+        onclick: () => copyText(info.path, t('props.pathCopied')),
+      }),
+      el('button', { class: 'btn primary', text: t('common.close'), onclick: () => modal.close() }),
     ],
   })
 }
 
-async function copyText(text, message = 'Copied') {
+async function copyText(text, message = t('common.copied')) {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text)
@@ -1140,7 +1189,7 @@ async function copyText(text, message = 'Copied') {
   }
   scratch.remove()
   if (ok) toast(message, 'success', 1600)
-  else toast('Clipboard is not available', 'error', 4000)
+  else toast(t('clipboard.unavailable'), 'error', 4000)
 }
 
 // ---------------------------------------------------------------------------
@@ -1151,7 +1200,7 @@ async function downloadEntries(entries) {
   if (!state.session) return
   for (const entry of entries) {
     if (entry.isDir) {
-      toast('Directory download is not supported yet — open it and pick files.', 'error')
+      toast(t('download.dirUnsupported'), 'error')
       continue
     }
     const transfer = addTransfer(entry.name, 'download')
@@ -1165,7 +1214,7 @@ async function downloadEntries(entries) {
       await saveBlob(blob, entry.name)
     } catch (error) {
       finishTransfer(transfer, error)
-      toast(`Download failed: ${error.message}`, 'error')
+      toast(t('download.failed', { error: error.message }), 'error')
     }
   }
 }
@@ -1177,10 +1226,10 @@ async function saveBlob(blob, name) {
     const result = await shell.saveFile(name, buffer)
     if (result.canceled) return
     if (result.error) {
-      toast(`Save failed: ${result.error}`, 'error')
+      toast(t('download.saveFailed', { error: result.error }), 'error')
       return
     }
-    toast(`Saved to ${result.path}`, 'success')
+    toast(t('download.savedTo', { path: result.path }), 'success')
     return
   }
   const url = URL.createObjectURL(blob)
@@ -1193,7 +1242,7 @@ async function saveBlob(blob, name) {
 
 async function uploadFiles(files) {
   if (!state.session) {
-    toast('Connect to a host first', 'error')
+    toast(t('upload.connectFirst'), 'error')
     return
   }
   const list = Array.from(files || [])
@@ -1209,11 +1258,15 @@ async function uploadFiles(files) {
         onProgress: (ratio) => updateTransfer(transfer, ratio),
       })
       finishTransfer(transfer, null)
-      if (result && result.path) toast(`Uploaded ${file.name}`, 'success', 2600)
+      if (result && result.path) toast(t('upload.uploaded', { name: file.name }), 'success', 2600)
     } catch (error) {
       finishTransfer(transfer, error)
       if (error.status === 409) {
-        const overwrite = await confirmDialog('File exists', `${file.name} already exists in this folder. Replace it?`, 'Replace')
+        const overwrite = await confirmDialog(
+          t('upload.existsTitle'),
+          t('upload.existsBody', { name: file.name }),
+          t('upload.replace')
+        )
         if (overwrite) {
           const retry = addTransfer(file.name, 'upload')
           try {
@@ -1227,11 +1280,11 @@ async function uploadFiles(files) {
             finishTransfer(retry, null)
           } catch (retryError) {
             finishTransfer(retry, retryError)
-            toast(`Upload failed: ${retryError.message}`, 'error')
+            toast(t('upload.failed', { error: retryError.message }), 'error')
           }
         }
       } else {
-        toast(`Upload failed: ${error.message}`, 'error')
+        toast(t('upload.failed', { error: error.message }), 'error')
       }
     }
   }
@@ -1248,17 +1301,22 @@ async function refreshSilently() {
     renderFiles()
     renderStatus()
   } catch (error) {
-    toast(`Refresh failed: ${error.message}`, 'error')
+    toast(t('refresh.failed', { error: error.message }), 'error')
   }
 }
 
 async function newFolder() {
   if (!state.session) return
-  const name = await promptDialog({ title: 'New folder', label: 'Folder name', placeholder: 'logs', confirmLabel: 'Create' })
+  const name = await promptDialog({
+    title: t('folder.title'),
+    label: t('folder.label'),
+    placeholder: t('folder.placeholder'),
+    confirmLabel: t('folder.create'),
+  })
   if (!name) return
   try {
     await backend.mkdir(state.session.id, joinPath(state.path, name))
-    toast(`Created ${name}`, 'success', 2500)
+    toast(t('folder.created', { name }), 'success', 2500)
     await refreshSilently()
   } catch (error) {
     toast(error.message, 'error')
@@ -1268,10 +1326,10 @@ async function newFolder() {
 async function createFile() {
   if (!state.session) return
   const name = await promptDialog({
-    title: 'New file',
-    label: 'File name',
-    placeholder: 'notes.txt',
-    confirmLabel: 'Create',
+    title: t('file.title'),
+    label: t('file.label'),
+    placeholder: t('file.placeholder'),
+    confirmLabel: t('common.create'),
   })
   if (!name) return
   const target = joinPath(state.path, name)
@@ -1280,7 +1338,7 @@ async function createFile() {
     await refreshSilently()
     const entry = visibleEntries().find((item) => item.path === target)
     if (entry) openEditor(entry)
-    else toast(`Created ${name}`, 'success', 2500)
+    else toast(t('file.created', { name }), 'success', 2500)
   } catch (error) {
     toast(error.message, 'error')
   }
@@ -1289,15 +1347,15 @@ async function createFile() {
 async function renameEntry(entry) {
   if (!state.session) return
   const name = await promptDialog({
-    title: 'Rename',
-    label: 'New name',
+    title: t('rename.title'),
+    label: t('rename.label'),
     value: entry.name,
-    confirmLabel: 'Rename',
+    confirmLabel: t('rename.action'),
   })
   if (!name || name === entry.name) return
   try {
     await backend.rename(state.session.id, entry.path, name)
-    toast(`Renamed to ${name}`, 'success', 2500)
+    toast(t('rename.done', { name }), 'success', 2500)
     navigate(state.path)
   } catch (error) {
     toast(error.message, 'error')
@@ -1307,11 +1365,10 @@ async function renameEntry(entry) {
 async function deleteEntries(entries) {
   if (!state.session || !entries.length) return
   const count = entries.length
-  const label = count === 1 ? `"${entries[0].name}"` : `${count} items`
   const ok = await confirmDialog(
-    'Delete',
-    `Permanently delete ${label}? Directories are removed recursively.`,
-    'Delete'
+    t('delete.title'),
+    count === 1 ? t('delete.confirmOne', { name: entries[0].name }) : t('delete.confirmMany', { count }),
+    t('common.delete')
   )
   if (!ok) return
   try {
@@ -1320,9 +1377,17 @@ async function deleteEntries(entries) {
       entries.map((entry) => entry.path)
     )
     if (result.failures && result.failures.length) {
-      toast(`${result.failures.length} item(s) could not be deleted: ${result.failures[0].error}`, 'error', 9000)
+      toast(
+        t('delete.partial', { count: result.failures.length, error: result.failures[0].error }),
+        'error',
+        9000
+      )
     } else {
-      toast(`Deleted ${label}`, 'success', 2500)
+      toast(
+        count === 1 ? t('delete.doneOne', { name: entries[0].name }) : t('delete.doneMany', { count }),
+        'success',
+        2500
+      )
     }
     navigate(state.path)
   } catch (error) {
@@ -1363,41 +1428,61 @@ function showContextMenu(x, y, mode = 'row') {
     const files = entries.filter((entry) => !entry.isDir)
 
     if (single) {
-      if (single.isDir) item('Open', { shortcut: 'Enter', action: () => navigate(single.path) })
+      if (single.isDir)
+        item(t('menu.open'), { shortcut: t('shortcut.enter'), action: () => navigate(single.path) })
       else if (isImageEntry(single) && single.size <= IMAGE_PREVIEW_LIMIT)
-        item('View image', { shortcut: 'Enter', action: () => previewImage(single) })
-      else item('Edit', { shortcut: 'Enter', action: () => openEditor(single) })
+        item(t('menu.viewImage'), { shortcut: t('shortcut.enter'), action: () => previewImage(single) })
+      else item(t('menu.edit'), { shortcut: t('shortcut.enter'), action: () => openEditor(single) })
 
-      if (!single.isDir) item('Download', { action: () => downloadEntries([single]) })
+      if (!single.isDir) item(t('menu.download'), { action: () => downloadEntries([single]) })
       sep()
-      item('Rename…', { shortcut: 'F2', action: () => renameEntry(single) })
-      item('Copy path', { action: () => copyText(single.path, 'Path copied') })
-      item('Copy name', { action: () => copyText(single.name, 'Name copied') })
+      item(t('menu.rename'), { shortcut: t('shortcut.f2'), action: () => renameEntry(single) })
+      item(t('menu.copyPath'), { action: () => copyText(single.path, t('menu.pathCopied')) })
+      item(t('menu.copyName'), { action: () => copyText(single.name, t('menu.nameCopied')) })
       sep()
-      item('Properties', { shortcut: 'Alt+Enter', action: () => showProperties(single) })
+      item(t('menu.properties'), { shortcut: t('shortcut.altEnter'), action: () => showProperties(single) })
       sep()
-      item('Delete', { shortcut: 'Del', danger: true, action: () => deleteEntries(entries) })
+      item(t('menu.delete'), { shortcut: t('shortcut.del'), danger: true, action: () => deleteEntries(entries) })
     } else {
-      item(`Download ${files.length} file${files.length === 1 ? '' : 's'}`, {
+      item(t(files.length === 1 ? 'menu.downloadManyOne' : 'menu.downloadMany', { count: files.length }), {
         disabled: files.length === 0,
         action: () => downloadEntries(files),
       })
       sep()
-      item(`Copy ${entries.length} paths`, { action: () => copyText(entries.map((e) => e.path).join('\n'), 'Paths copied') })
-      item('Copy names', { action: () => copyText(entries.map((e) => e.name).join('\n'), 'Names copied') })
+      item(t('menu.copyPaths', { count: entries.length }), {
+        action: () => copyText(entries.map((e) => e.path).join('\n'), t('menu.pathCopied')),
+      })
+      item(t('menu.copyNames'), {
+        action: () => copyText(entries.map((e) => e.name).join('\n'), t('menu.nameCopied')),
+      })
       sep()
-      item(`Delete ${entries.length} items`, { shortcut: 'Del', danger: true, action: () => deleteEntries(entries) })
+      item(t('menu.deleteMany', { count: entries.length }), {
+        shortcut: t('shortcut.del'),
+        danger: true,
+        action: () => deleteEntries(entries),
+      })
     }
   } else {
     const connected = Boolean(state.session)
-    item('New folder…', { shortcut: 'Ctrl+Shift+N', disabled: !connected, action: newFolder })
-    item('New file…', { disabled: !connected, action: createFile })
-    item('Upload files…', { shortcut: 'Ctrl+U', disabled: !connected, action: () => $('#file-input').click() })
+    item(t('menu.newFolder'), { shortcut: t('shortcut.ctrlShiftN'), disabled: !connected, action: newFolder })
+    item(t('menu.newFile'), { disabled: !connected, action: createFile })
+    item(t('menu.upload'), {
+      shortcut: t('shortcut.ctrlU'),
+      disabled: !connected,
+      action: () => $('#file-input').click(),
+    })
     sep()
-    item('Refresh', { shortcut: 'F5', action: () => (connected ? refreshSilently() : refreshHosts()) })
-    item('Select all', { shortcut: 'Ctrl+A', disabled: !connected || visibleEntries().length === 0, action: selectAll })
+    item(t('menu.refresh'), {
+      shortcut: t('shortcut.f5'),
+      action: () => (connected ? refreshSilently() : refreshHosts()),
+    })
+    item(t('menu.selectAll'), {
+      shortcut: t('shortcut.ctrlA'),
+      disabled: !connected || visibleEntries().length === 0,
+      action: selectAll,
+    })
     sep()
-    item('Properties', {
+    item(t('menu.properties'), {
       disabled: !connected,
       action: () => showProperties({ name: state.path, path: state.path, isDir: true, size: 0, perm: 0 }),
     })
@@ -1442,23 +1527,39 @@ function renderStatus() {
   const entries = state.session ? visibleEntries() : []
   const dirs = entries.filter((entry) => entry.isDir).length
   const files = entries.length - dirs
+  const summaryKey =
+    files === 1
+      ? dirs === 1
+        ? 'status.summaryOneBoth'
+        : 'status.summaryOneFile'
+      : dirs === 1
+        ? 'status.summaryOneDir'
+        : 'status.summary'
   $('#status-items').textContent = state.session
-    ? `${files} file${files === 1 ? '' : 's'}, ${dirs} folder${dirs === 1 ? '' : 's'}`
-    : 'not connected'
+    ? t(summaryKey, { files, dirs })
+    : t('status.notConnected')
 
   const selected = selectedEntries()
   if (!selected.length) {
-    $('#status-selection').textContent = 'no selection'
+    $('#status-selection').textContent = t('status.noSelection')
   } else if (selected.length === 1) {
     const entry = selected[0]
-    $('#status-selection').textContent = `${entry.name} · ${entry.isDir ? 'folder' : formatSize(entry.size)}`
+    $('#status-selection').textContent = t('status.selectionOne', {
+      name: entry.name,
+      detail: entry.isDir ? t('status.folder') : formatSize(entry.size),
+    })
   } else {
     const total = selected.reduce((sum, entry) => sum + (entry.isDir ? 0 : entry.size), 0)
-    $('#status-selection').textContent = `${selected.length} selected · ${formatSize(total)}`
+    $('#status-selection').textContent = t('status.selectionMany', {
+      count: selected.length,
+      size: formatSize(total),
+    })
   }
 
   const active = state.transfers.size
-  $('#status-transfer').textContent = active ? `${active} transfer${active === 1 ? '' : 's'} active` : 'idle'
+  $('#status-transfer').textContent = active
+    ? t(active === 1 ? 'status.transfersActiveOne' : 'status.transfersActive', { count: active })
+    : t('status.idle')
 
   for (const th of document.querySelectorAll('.file-table thead th')) {
     th.classList.toggle('sorted', th.dataset.sort === state.sort.key)
@@ -1470,7 +1571,9 @@ function renderStatus() {
   }
 
   const cfg = state.cfg
-  $('#status-backend').textContent = cfg ? `ssh-explorer ${cfg.backendVersion} · ${cfg.platform}/${cfg.arch}` : 'backend'
+  $('#status-backend').textContent = cfg
+    ? `ssh-explorer ${cfg.backendVersion} · ${cfg.platform}/${cfg.arch}`
+    : t('status.backend')
 }
 
 // ---------------------------------------------------------------------------
@@ -1614,12 +1717,100 @@ function setupDragAndDrop() {
 // Wiring
 // ---------------------------------------------------------------------------
 
+// Re-renders every translated surface after the language changes. Dialogs that
+// are already open keep their original language, which is fine - they are
+// short-lived and the next one opens translated.
+function rerenderUi() {
+  renderConn()
+  renderHostMeta()
+  renderHosts()
+  renderCrumbs()
+  renderFiles()
+  renderStatus()
+  renderThemePicker()
+}
+
+function setupLanguage() {
+  const select = $('#lang-select')
+  if (!select) return
+  select.replaceChildren()
+  for (const lang of LANGS) {
+    const option = el('option', { value: lang.code, text: lang.label })
+    if (lang.code === getLang()) option.selected = true
+    select.append(option)
+  }
+  select.value = getLang()
+  select.addEventListener('change', () => {
+    setLang(select.value)
+    applyStaticTranslations()
+    rerenderUi()
+  })
+}
+
+// Renders the colour swatches. Every chip is painted by CSS (see the
+// .theme-dot[data-theme] rules), so there is no inline styling here.
+function renderThemePicker() {
+  const swatches = $('#theme-swatches')
+  if (swatches) {
+    const lang = getLang()
+    swatches.replaceChildren()
+    for (const theme of THEMES) {
+      const label = themeLabel(theme, lang)
+      const dot = el('button', {
+        class: 'theme-dot',
+        type: 'button',
+        role: 'radio',
+        title: label,
+        'aria-label': label,
+        'data-theme': theme.id,
+        onclick: () => {
+          if (getTheme() === theme.id) return
+          setTheme(theme.id)
+          syncThemePicker()
+        },
+      })
+      swatches.append(dot)
+    }
+  }
+  syncThemePicker()
+}
+
+// Updates the selected state without rebuilding the nodes, so a click keeps its
+// focus ring and never reflows the footer.
+function syncThemePicker() {
+  const active = getTheme()
+  for (const dot of document.querySelectorAll('.theme-dot')) {
+    dot.setAttribute('aria-checked', String(dot.dataset.theme === active))
+  }
+  const fx = getFx()
+  for (const chip of document.querySelectorAll('.fx-chip')) {
+    chip.setAttribute('aria-pressed', String(Boolean(fx[chip.dataset.fx])))
+  }
+}
+
+function setupTheme() {
+  initTheme()
+  renderThemePicker()
+  const chips = $('#fx-chips')
+  if (chips) {
+    chips.addEventListener('click', (event) => {
+      const chip = event.target.closest('.fx-chip')
+      if (!chip) return
+      const fx = getFx()
+      setFx(chip.dataset.fx, !fx[chip.dataset.fx])
+      syncThemePicker()
+    })
+  }
+}
+
 function setupControls() {
+  setupTheme()
+  setupLanguage()
   $('#btn-add-host').addEventListener('click', () => openHostForm({}))
   $('#btn-empty-add').addEventListener('click', () => openHostForm({}))
   $('#btn-reload-hosts').addEventListener('click', async () => {
     await refreshHosts()
-    toast('ssh config reloaded', 'success', 1800)
+    toast(t('hosts.reloaded'), 'success', 1800)
   })
   $('#host-search').addEventListener('input', (event) => {
     state.filter = event.target.value.trim()
@@ -1683,6 +1874,7 @@ function setupControls() {
 }
 
 async function boot() {
+  initI18n()
   setupControls()
   setupKeyboard()
   setupDragAndDrop()
@@ -1690,7 +1882,7 @@ async function boot() {
   try {
     state.cfg = await initConfig()
   } catch (error) {
-    toast(`Startup failed: ${error.message}`, 'error', 20000)
+    toast(t('boot.startupFailed', { error: error.message }), 'error', 20000)
     return
   }
 
@@ -1705,7 +1897,7 @@ async function boot() {
     state.cfg = { ...state.cfg, ...health }
     renderStatus()
   } catch (error) {
-    toast(`Backend health check failed: ${error.message}`, 'error', 12000)
+    toast(t('boot.healthFailed', { error: error.message }), 'error', 12000)
   }
 
   const last = state.lastHostAlias
@@ -1717,9 +1909,9 @@ async function boot() {
       try {
         const data = await backend.connect({ alias: host.alias })
         applySession(data.session)
-        toast(`Reconnected to ${host.alias}`, 'success', 2200)
+        toast(t('hosts.reconnected', { alias: host.alias }), 'success', 2200)
       } catch (error) {
-        toast(`Silent login to ${host.alias} failed: ${error.message}`, 'error', 10000)
+        toast(t('hosts.silentFailed', { alias: host.alias, error: error.message }), 'error', 10000)
         localStorage.removeItem('sshx.lastHost')
         state.lastHostAlias = ''
       } finally {
