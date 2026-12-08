@@ -184,7 +184,10 @@ function createWindow() {
     height: 820,
     minWidth: 940,
     minHeight: 560,
-    backgroundColor: '#0e1116',
+    // Matches the first paint: index.html ships with data-theme="daylight" (the
+    // default appearance is light) and the renderer repaints before the window
+    // is shown, so this only covers the resize gutter and the pre-paint frame.
+    backgroundColor: '#f5f7fb',
     title: 'SSH Explorer',
     icon: appIcon(),
     show: false,

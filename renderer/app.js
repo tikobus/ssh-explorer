@@ -1,7 +1,7 @@
 // SSH Explorer renderer. Plain ES modules - no bundler, no build step.
 import { initConfig, backend, uploadFile, downloadBlob } from './api.js'
 import { t, getLang, setLang, initI18n, applyStaticTranslations, LANGS } from './i18n.js'
-import { initTheme, getTheme, getFx, setTheme, setFx, themeLabel, THEMES } from './theme.js'
+import { initTheme, getTheme, getMode, getFx, setTheme, setMode, setFx, onThemeChange, themeLabel, THEMES } from './theme.js'
 
 const $ = (selector) => document.querySelector(selector)
 
@@ -1796,6 +1796,10 @@ function syncThemePicker() {
   for (const dot of document.querySelectorAll('.theme-dot')) {
     dot.setAttribute('aria-checked', String(dot.dataset.theme === active))
   }
+  const mode = getMode()
+  for (const chip of document.querySelectorAll('.mode-chip')) {
+    chip.setAttribute('aria-pressed', String(chip.dataset.mode === mode))
+  }
   const fx = getFx()
   for (const chip of document.querySelectorAll('.fx-chip')) {
     chip.setAttribute('aria-pressed', String(Boolean(fx[chip.dataset.fx])))
@@ -1805,6 +1809,17 @@ function syncThemePicker() {
 function setupTheme() {
   initTheme()
   renderThemePicker()
+
+  const modes = $('#mode-chips')
+  if (modes) {
+    modes.addEventListener('click', (event) => {
+      const chip = event.target.closest('.mode-chip')
+      if (!chip || chip.dataset.mode === getMode()) return
+      setMode(chip.dataset.mode)
+      syncThemePicker()
+    })
+  }
+
   const chips = $('#fx-chips')
   if (chips) {
     chips.addEventListener('click', (event) => {
@@ -1815,6 +1830,10 @@ function setupTheme() {
       syncThemePicker()
     })
   }
+
+  // Auto mode can be re-resolved by the system while the app is running;
+  // theme.js re-applies the palette and tells us so the chips follow along.
+  onThemeChange(syncThemePicker)
 }
 
 function setupControls() {

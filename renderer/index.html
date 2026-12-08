@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="daylight" data-appearance="light">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -41,6 +41,47 @@
         <div class="host-list" id="host-list" role="listbox" aria-label="SSH hosts" data-i18n-aria-label="sidebar.listAria"></div>
 
         <div class="sidebar-footer">
+          <div class="theme-row">
+            <span class="lang-label" data-i18n="sidebar.mode">Appearance</span>
+            <div
+              class="mode-chips"
+              id="mode-chips"
+              role="group"
+              aria-label="Appearance"
+              data-i18n-aria-label="sidebar.modeAria"
+            >
+              <button
+                type="button"
+                class="mode-chip"
+                data-mode="light"
+                aria-pressed="false"
+                data-i18n="sidebar.modeLight"
+                data-i18n-title="sidebar.modeLightTitle"
+              >
+                Light
+              </button>
+              <button
+                type="button"
+                class="mode-chip"
+                data-mode="dark"
+                aria-pressed="false"
+                data-i18n="sidebar.modeDark"
+                data-i18n-title="sidebar.modeDarkTitle"
+              >
+                Dark
+              </button>
+              <button
+                type="button"
+                class="mode-chip"
+                data-mode="auto"
+                aria-pressed="false"
+                data-i18n="sidebar.modeAuto"
+                data-i18n-title="sidebar.modeAutoTitle"
+              >
+                Auto
+              </button>
+            </div>
+          </div>
           <div class="theme-row">
             <span class="lang-label" data-i18n="sidebar.theme">Theme</span>
             <div

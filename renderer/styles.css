@@ -323,9 +323,9 @@ button {
 /* The artwork's dominant tones are dark navy and teal - drawn for white paper.
    On the dark palettes that navy is only ~1.2:1 against the surface and half of
    the glyph would vanish, so a lightness-lifted twin (scripts/make-logo.mjs)
-   takes over there; Daylight keeps the true colours. */
-html[data-theme="daylight"] .brand-mark img,
-html[data-theme="daylight"] .empty-logo {
+   takes over there; the light side keeps the true colours. */
+html[data-appearance="light"] .brand-mark img,
+html[data-appearance="light"] .empty-logo {
   content: url("logo.png");
 }
 
@@ -1724,14 +1724,18 @@ html[data-theme="daylight"] .empty-logo {
   --dot-2: #2f6fed;
 }
 
-.fx-chips {
+/* The appearance chips and the finish chips are the same control, so they share
+   one set of rules; only the state attribute differs in meaning. */
+.fx-chips,
+.mode-chips {
   flex: 1;
   display: flex;
   gap: 4px;
   min-width: 0;
 }
 
-.fx-chip {
+.fx-chip,
+.mode-chip {
   flex: 1;
   min-width: 0;
   padding: 3px 5px;
@@ -1747,12 +1751,14 @@ html[data-theme="daylight"] .empty-logo {
   transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
 }
 
-.fx-chip:hover {
+.fx-chip:hover,
+.mode-chip:hover {
   color: var(--text);
   border-color: var(--border-strong);
 }
 
-.fx-chip[aria-pressed="true"] {
+.fx-chip[aria-pressed="true"],
+.mode-chip[aria-pressed="true"] {
   color: var(--accent);
   border-color: var(--focus-border);
   background: var(--accent-soft);

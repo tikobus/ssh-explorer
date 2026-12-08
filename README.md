@@ -37,16 +37,23 @@ build step, no bundler, no framework. Electron is only the window.
   config-derived ones, and win when aliases collide.
 - **English and 简体中文 UI** — pick the language in the sidebar footer; the choice is
   remembered in `localStorage` and new sessions default to the browser language.
+- **Light, dark or auto appearance** — the *Appearance* row in the sidebar footer picks
+  light (the default), dark, or *auto*, which follows the OS `prefers-color-scheme`
+  including while the app is running. Each side remembers its own last palette, so
+  flipping light → dark → light returns you to the colours you were using.
 - **Seven colour themes** — midnight, aurora, forest, violet, sakura, sunset and a light
-  `daylight` palette. Swatches in the sidebar footer switch instantly.
+  `daylight` palette. Swatches in the sidebar footer switch instantly; picking a palette
+  from the other side switches the appearance with it.
 - **Transparent logo** — the artwork ships without its white backdrop, so the mark floats
-  on the sidebar and the empty state instead of sitting in a white tile.
+  on the sidebar and the empty state instead of sitting in a white tile. It swaps to a
+  lightness-lifted twin on the dark side (see [Logo assets](#logo-assets)).
 - **Two finishes, freely combinable with any theme** — *gradient* paints an animated
   aurora wash behind the translucent surfaces, *glass* turns the sidebar, top bar,
   status bar, menus and dialogs into frosted glass via `backdrop-filter`.
 - Theming is pure CSS: every colour is a custom property on `:root`, so a theme is a
   ~20-line block under `html[data-theme="…"]` and the finishes only re-derive the
-  surface tokens. `renderer/theme.js` just sets the attributes and persists the choice.
+  surface tokens. `renderer/theme.js` only resolves light/dark/auto into `data-theme`,
+  `data-appearance` and the `data-fx-*` flags, and persists the choice.
 
 ## Keyboard shortcuts
 
@@ -201,7 +208,7 @@ renderer/
   styles.css     theme tokens + 7 palettes + gradient/glass finishes, no framework
   api.js         fetch/XHR wrappers with progress
   i18n.js        English / 简体中文 dictionaries + static DOM translation
-  theme.js       palette + finish selection, persisted in localStorage
+  theme.js       appearance (light/dark/auto) + palette + finish selection, persisted
   app.js         all UI behaviour
 scripts/
   build-backend.mjs  cross-compile Go (no CGO)
@@ -229,7 +236,8 @@ edges — and un-blends those edges so no pale halo survives the crop. Because t
 is a *dark* mark designed for paper, it also writes a lightness-lifted twin (`L' = L^0.45`
 in HSL, i.e. hue and saturation preserved): on the six dark palettes the true colours lose
 ~40% of their pixels to the background, the lifted twin ~4%. `styles.css` swaps the twin
-in with `content: url()` for Daylight only, and `build/icon.png` uses the lifted palette
+in with `content: url()` on `html[data-appearance="light"]` (i.e. Daylight), and
+`build/icon.png` uses the lifted palette
 since the dock/taskbar can be either colour.
 
 The master stays at 2048px and is deliberately **not** packed into `app.asar`; the two
@@ -252,9 +260,11 @@ recursive delete, saved hosts, disconnect.
 against an in-memory fake backend and drives the UI: connect, listing, editor (gutter,
 dirty state, Tab, `Ctrl+S`, unsaved-changes guard with nested modals), row/folder/
 multi-select/background context menus, properties, keyboard shortcuts, English/Chinese
-switching, theme/finish selection (attribute on `<html>` + `localStorage`
-persistence), the connected-host indicator, and that the logo/icon assets are wired
-up, transparent (alpha channel) and correctly sized. It needs `npm install --ignore-scripts`
+switching, appearance/palette/finish selection (light by default, per-side palette
+memory, `auto` following a faked `prefers-color-scheme` live, migration from the old
+`sshx.theme` key, attributes on `<html>` + `localStorage` persistence), the
+connected-host indicator, and that the logo/icon assets are wired up, transparent
+(alpha channel) and correctly sized. It needs `npm install --ignore-scripts`
 once (jsdom only — no Chromium).
 
 ## CI

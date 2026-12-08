@@ -26,6 +26,37 @@ Object.defineProperty(window.navigator, 'clipboard', {
   configurable: true,
 })
 
+// jsdom ships no matchMedia, and the renderer uses it both to resolve "auto" and
+// to follow the system while running. This fake lets a test drive the OS setting.
+let systemLight = true
+const queries = []
+const mediaQuery = (query) => {
+  const matches = () => (query.includes('light') ? systemLight : !systemLight)
+  const listeners = new Set()
+  const mql = {
+    media: query,
+    matches: matches(),
+    onchange: null,
+    addEventListener: (type, fn) => { if (type === 'change') listeners.add(fn) },
+    removeEventListener: (type, fn) => { if (type === 'change') listeners.delete(fn) },
+    addListener: (fn) => listeners.add(fn),
+    removeListener: (fn) => listeners.delete(fn),
+    dispatchEvent: () => true,
+  }
+  queries.push({ mql, matches, listeners })
+  return mql
+}
+const setSystemLight = (on) => {
+  systemLight = on
+  for (const entry of queries) {
+    const next = entry.matches()
+    if (next === entry.mql.matches) continue
+    entry.mql.matches = next
+    for (const fn of entry.listeners) fn({ matches: next, media: entry.mql.media })
+  }
+}
+window.matchMedia = globalThis.matchMedia = mediaQuery
+
 // --- fake backend ----------------------------------------------------------
 const fs = {
   '/home/me': [
@@ -293,6 +324,8 @@ check('Chinese status summary', $('#status-items').textContent.includes('个文�
 rowByName('note.txt').dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }))
 await tick(40)
 check('Chinese context menu labels', menuItems().some((i) => i.label === '编辑'), JSON.stringify(menuItems().map((i) => i.label)))
+check('Chinese appearance chips', $$('.mode-chip').map((chip) => chip.textContent.trim()).join('/') === '浅色/深色/自动', $$('.mode-chip').map((chip) => chip.textContent.trim()).join('/'))
+check('appearance chips keep a translated tooltip', $$('.mode-chip').every((chip) => chip.title.length > 0))
 document.body.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
 langSelect.value = 'en'
 langSelect.dispatchEvent(new window.Event('change', { bubbles: true }))
@@ -302,16 +335,101 @@ check('switching back restores English', $('#btn-up').textContent === '↑ Up', 
 // --- theme palettes + finishes --------------------------------------------
 const swatches = () => $$('.theme-dot')
 const fxChips = () => $$('.fx-chip')
-check('sidebar exposes theme and effects rows', $$('.theme-row').length === 2, String($$('.theme-row').length))
+const modeChips = () => $$('.mode-chip')
+const modeChip = (id) => modeChips().find((chip) => chip.dataset.mode === id)
+const picked = (id) => swatches().find((dot) => dot.dataset.theme === id)
+const click = (node) => node.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+const root = () => document.documentElement.dataset
+const storedPalettes = () => JSON.parse(window.localStorage.getItem('sshx.palettes'))
+
+check('sidebar exposes appearance, theme and effects rows', $$('.theme-row').length === 3, String($$('.theme-row').length))
 check('every palette has a swatch', swatches().length === 7, String(swatches().length))
-check('default theme is midnight', document.documentElement.dataset.theme === 'midnight', document.documentElement.dataset.theme)
+check('three appearance modes are offered', modeChips().map((chip) => chip.dataset.mode).join(',') === 'light,dark,auto', modeChips().map((chip) => chip.dataset.mode).join(','))
 check('swatch has an accessible label', swatches().every((dot) => dot.getAttribute('aria-label')), JSON.stringify(swatches().map((dot) => dot.getAttribute('aria-label'))))
 
-swatches().find((dot) => dot.dataset.theme === 'violet').dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+// --- light is the default --------------------------------------------------
+check('default appearance is light', root().appearance === 'light', root().appearance)
+check('default palette is daylight', root().theme === 'daylight', root().theme)
+const htmlTag = html.match(/<html[^>]*>/)[0]
+check('markup ships the light default for the first paint', /data-theme="daylight"/.test(htmlTag) && /data-appearance="light"/.test(htmlTag), htmlTag)
+check('light chip is pressed by default', modeChip('light').getAttribute('aria-pressed') === 'true', modeChip('light').getAttribute('aria-pressed'))
+check('daylight swatch is marked', picked('daylight').getAttribute('aria-checked') === 'true')
+
+// --- dark mode ------------------------------------------------------------
+click(modeChip('dark'))
 await tick(40)
-check('clicking a swatch applies the palette', document.documentElement.dataset.theme === 'violet', document.documentElement.dataset.theme)
-check('active swatch is marked', swatches().find((dot) => dot.dataset.theme === 'violet').getAttribute('aria-checked') === 'true')
-check('theme choice is persisted', window.localStorage.getItem('sshx.theme') === 'violet', window.localStorage.getItem('sshx.theme'))
+check('dark mode applies a dark palette', root().theme === 'midnight' && root().appearance === 'dark', `${root().theme}/${root().appearance}`)
+check('mode is persisted', window.localStorage.getItem('sshx.mode') === 'dark', window.localStorage.getItem('sshx.mode'))
+check('dark chip is pressed', modeChip('dark').getAttribute('aria-pressed') === 'true')
+
+// A palette pick inside the current side is not a mode change.
+click(picked('violet'))
+await tick(40)
+check('clicking a swatch applies the palette', root().theme === 'violet', root().theme)
+check('active swatch is marked', picked('violet').getAttribute('aria-checked') === 'true')
+check('mode survives a same-side palette change', window.localStorage.getItem('sshx.mode') === 'dark', window.localStorage.getItem('sshx.mode'))
+check('palette is remembered per side', storedPalettes().dark === 'violet' && storedPalettes().light === 'daylight', window.localStorage.getItem('sshx.palettes'))
+check('palette choice is persisted', window.localStorage.getItem('sshx.theme') === 'violet', window.localStorage.getItem('sshx.theme'))
+
+// Switching sides brings back the colour last used on that side.
+click(modeChip('light'))
+await tick(40)
+check('light mode restores the light palette', root().theme === 'daylight' && root().appearance === 'light', `${root().theme}/${root().appearance}`)
+click(modeChip('dark'))
+await tick(40)
+check('dark mode restores the dark palette', root().theme === 'violet', root().theme)
+
+// A palette from the other side is also a mode choice (midnight is dark, so a
+// light pick has to flip the mode).
+click(picked('daylight'))
+await tick(40)
+check('picking a light palette switches the mode', root().theme === 'daylight' && root().appearance === 'light', `${root().theme}/${root().appearance}`)
+check('the flipped mode is persisted', window.localStorage.getItem('sshx.mode') === 'light', window.localStorage.getItem('sshx.mode'))
+
+// --- auto follows the system ----------------------------------------------
+setSystemLight(false) // the OS is dark
+click(modeChip('auto'))
+await tick(40)
+check('auto follows a dark system', root().theme === 'violet' && root().appearance === 'dark', `${root().theme}/${root().appearance}`)
+check('auto chip is pressed', modeChip('auto').getAttribute('aria-pressed') === 'true')
+check('auto is persisted', window.localStorage.getItem('sshx.mode') === 'auto', window.localStorage.getItem('sshx.mode'))
+
+setSystemLight(true) // the OS turns light while the app runs
+await tick(40)
+check('auto re-resolves when the system changes', root().theme === 'daylight' && root().appearance === 'light', `${root().theme}/${root().appearance}`)
+check('the swatch selection follows auto', picked('daylight').getAttribute('aria-checked') === 'true')
+
+setSystemLight(false)
+await tick(40)
+// A pick inside the resolved side must not cancel auto.
+click(picked('sakura'))
+await tick(40)
+check('a same-side pick keeps auto alive', window.localStorage.getItem('sshx.mode') === 'auto', window.localStorage.getItem('sshx.mode'))
+setSystemLight(true)
+await tick(40)
+check('auto still tracks after a same-side pick', root().theme === 'daylight' && root().appearance === 'light', `${root().theme}/${root().appearance}`)
+
+// Leave the app on the default appearance for the assertions that follow.
+click(modeChip('light'))
+await tick(40)
+check('back to the default appearance', root().theme === 'daylight' && root().appearance === 'light', `${root().theme}/${root().appearance}`)
+
+// --- migrating from the single-palette key --------------------------------
+// Older builds stored one palette in `sshx.theme`. A fresh boot has to adopt it
+// as the palette of its own side instead of throwing the choice away.
+const themeMod = await import(`${REPO}/renderer/theme.js`)
+window.localStorage.clear()
+window.localStorage.setItem('sshx.theme', 'sakura')
+themeMod.initTheme()
+check('an older single-palette choice is migrated', root().theme === 'sakura' && root().appearance === 'dark', `${root().theme}/${root().appearance}`)
+themeMod.setTheme('daylight')
+check('the migrated palette is kept for its own side', storedPalettes().dark === 'sakura', window.localStorage.getItem('sshx.palettes'))
+themeMod.setMode('dark')
+await tick(20)
+check('and returns when dark mode comes back', root().theme === 'sakura', root().theme)
+themeMod.setMode('light')
+await tick(20)
+check('a migrated session still reports the default', root().theme === 'daylight' && root().appearance === 'light', `${root().theme}/${root().appearance}`)
 
 check('both finishes start enabled', fxChips().every((chip) => chip.getAttribute('aria-pressed') === 'true'), JSON.stringify(fxChips().map((chip) => chip.getAttribute('aria-pressed'))))
 check('gradient finish marks the root element', document.documentElement.dataset.fxGradient === '1', document.documentElement.dataset.fxGradient)
@@ -345,11 +463,21 @@ check('dark-surface logo matches the same budget', markDark.width === mark.width
 check('both logos ship with an alpha channel', mark.colorType === 6 && markDark.colorType === 6, `${mark.colorType} / ${markDark.colorType}`)
 const css = readFileSync(`${REPO}/renderer/styles.css`, 'utf8')
 check(
-  'daylight swaps back to the true-colour logo',
-  /html\[data-theme="daylight"\] \.brand-mark img,[^{]*\{\s*content: url\("logo\.png"\)/.test(css),
+  'the light side swaps back to the true-colour logo',
+  /html\[data-appearance="light"\] \.brand-mark img,[^{]*\{\s*content: url\("logo\.png"\)/.test(css),
 )
 const icon = png(`${REPO}/build/icon.png`)
 check('installer icon is at least 512px', icon.width >= 512 && icon.height >= 512, JSON.stringify({ width: icon.width, height: icon.height }))
+
+// The window is created before the renderer can repaint, so its colour has to
+// match the palette index.html ships with.
+const mainSource = readFileSync(`${REPO}/electron/main.js`, 'utf8')
+const daylightBg = css.match(/html\[data-theme="daylight"\][^{]*\{[^}]*--bg-solid:\s*(#[0-9a-f]{6})/i)
+check(
+  'window chrome matches the light default',
+  Boolean(daylightBg) && mainSource.includes(`backgroundColor: '${daylightBg[1]}'`),
+  daylightBg && daylightBg[1],
+)
 
 const failed = results.filter((r) => !r.ok)
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`)
