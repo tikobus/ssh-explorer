@@ -569,6 +569,16 @@ check('the asar packer picks the backend by target OS, not by host', /const targ
 // a dependency, so CI failed with "sh: electron-builder: command not found". Anything
 // a script invokes has to be installed by `npm install`.
 const pkgJson = JSON.parse(readFileSync(`${REPO}/package.json`, 'utf8'))
+// Packaging tools read the app's package.json and refuse to build without an author
+// e-mail ("Please specify author 'email' in the application package.json").
+check(
+  'package.json carries an author name, e-mail and url',
+  typeof pkgJson.author === 'object' &&
+    Boolean(pkgJson.author.name) &&
+    /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(pkgJson.author.email || '') &&
+    /^https?:\/\//.test(pkgJson.author.url || ''),
+  JSON.stringify(pkgJson.author),
+)
 const declared = new Set([
   ...Object.keys(pkgJson.dependencies || {}),
   ...Object.keys(pkgJson.devDependencies || {}),

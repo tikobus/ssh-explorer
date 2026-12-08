@@ -7,7 +7,9 @@
   "private": true,
   "license": "MIT",
   "author": {
-    "name": "SSH Explorer"
+    "name": "SSH Explorer",
+    "email": "tikobus@igthub.com",
+    "url": "https://github.com/tikobus/ssh-explorer"
   },
   "engines": {
     "node": ">=18"
