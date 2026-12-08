@@ -126,6 +126,11 @@ npm install            # this does download the Electron runtime
 npm run dist
 ```
 
+`electron-builder` is a devDependency, so `npm install --ignore-scripts` installs it
+too (it is pure JS plus prebuilt `app-builder` binaries, no postinstall needed) even
+though the Electron runtime is skipped. `dist` passes `--publish never`: releases are
+attached by the workflow, so electron-builder must not try to upload on its own.
+
 ## Browser-only development
 
 No bundler, so the renderer can be served straight off disk:

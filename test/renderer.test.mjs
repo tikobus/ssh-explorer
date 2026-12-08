@@ -564,6 +564,30 @@ check(
 const packSource = readFileSync(`${REPO}/scripts/pack-asar.mjs`, 'utf8')
 check('the asar packer picks the backend by target OS, not by host', /const targetOS = process\.env\.GOOS/.test(packSource))
 
+// `npm run dist` called electron-builder for months while it was never declared as a
+// dependency, so CI failed with "sh: electron-builder: command not found". Anything a
+// script invokes has to be installed by `npm install`.
+const pkgJson = JSON.parse(readFileSync(`${REPO}/package.json`, 'utf8'))
+const declared = new Set([
+  ...Object.keys(pkgJson.dependencies || {}),
+  ...Object.keys(pkgJson.devDependencies || {}),
+])
+const PROVIDED = new Set(['node', 'npm', 'npx', 'cd', 'go', 'gofmt'])
+const invoked = new Set()
+for (const script of Object.values(pkgJson.scripts)) {
+  for (const segment of script.split('&&')) {
+    const cmd = segment.trim().split(/\s+/)[0]
+    if (cmd && !PROVIDED.has(cmd)) invoked.add(cmd)
+  }
+}
+const undeclared = [...invoked].filter((cmd) => !declared.has(cmd))
+check(
+  'every tool an npm script runs is a declared dependency',
+  undeclared.length === 0,
+  undeclared.length ? `missing: ${undeclared.join(' ')}` : [...invoked].join(' '),
+)
+check('the installers do not publish on their own', /--publish never/.test(pkgJson.scripts.dist))
+
 const failed = results.filter((r) => !r.ok)
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`)
 process.exit(failed.length ? 1 : 0)
