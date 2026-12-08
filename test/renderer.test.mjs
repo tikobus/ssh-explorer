@@ -303,6 +303,21 @@ check('toggling glass drops the root attribute', !document.documentElement.datas
 check('glass chip reflects the new state', fxChips().find((chip) => chip.dataset.fx === 'glass').getAttribute('aria-pressed') === 'false')
 check('finish state is persisted', JSON.parse(window.localStorage.getItem('sshx.fx')).glass === false, window.localStorage.getItem('sshx.fx'))
 
+// --- branding -------------------------------------------------------------
+const brandImg = $('.brand-mark img')
+check('sidebar brand mark uses logo.png', Boolean(brandImg) && brandImg.getAttribute('src') === 'logo.png', brandImg && brandImg.getAttribute('src'))
+check('empty state shows the logo', Boolean($('#empty-state .empty-logo')))
+
+// PNG IHDR carries the pixel size at a fixed offset - no decoder needed.
+const png = (file) => {
+  const buf = readFileSync(file)
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), bytes: buf.length }
+}
+const mark = png(`${REPO}/renderer/logo.png`)
+check('renderer logo is retina sized but light', mark.width >= 96 && mark.width === mark.height && mark.bytes < 64 * 1024, JSON.stringify(mark))
+const icon = png(`${REPO}/build/icon.png`)
+check('installer icon is at least 512px', icon.width >= 512 && icon.height >= 512, JSON.stringify({ width: icon.width, height: icon.height }))
+
 const failed = results.filter((r) => !r.ok)
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`)
 process.exit(failed.length ? 1 : 0)

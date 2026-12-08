@@ -1,5 +1,7 @@
 # SSH Explorer
 
+<img src="logo.png" alt="SSH Explorer" width="96" align="right" />
+
 A desktop SSH/SFTP file manager. The heavy lifting happens in a small **Go backend**
 (SSH, SFTP, OpenSSH config parsing); the UI is **plain HTML/CSS/ES modules** with no
 build step, no bundler, no framework. Electron is only the window.
@@ -185,8 +187,11 @@ go/
 electron/
   main.js        backend discovery/spawn, token, window, IPC
   preload.js     window.sshExplorer bridge (sandboxed, contextIsolation)
+build/
+  icon.png       1024px app icon (electron-builder reads build/ by default)
 renderer/
   index.html     markup + strict CSP
+  logo.png       128px logo tile used by the sidebar, empty state and favicon
   styles.css     theme tokens + 7 palettes + gradient/glass finishes, no framework
   api.js         fetch/XHR wrappers with progress
   i18n.js        English / 简体中文 dictionaries + static DOM translation
@@ -218,8 +223,8 @@ recursive delete, saved hosts, disconnect.
 against an in-memory fake backend and drives the UI: connect, listing, editor (gutter,
 dirty state, Tab, `Ctrl+S`, unsaved-changes guard with nested modals), row/folder/
 multi-select/background context menus, properties, keyboard shortcuts, English/Chinese
-switching, and theme/finish selection (attribute on `<html>` + `localStorage`
-persistence). It needs `npm install --ignore-scripts` once (jsdom only — no Chromium).
+switching, theme/finish selection (attribute on `<html>` + `localStorage`
+persistence), and that the logo/icon assets are wired up and correctly sized. It needs `npm install --ignore-scripts` once (jsdom only — no Chromium).
 
 ## CI
 

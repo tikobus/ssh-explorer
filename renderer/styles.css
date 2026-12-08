@@ -52,7 +52,6 @@
   --accent-glow: color-mix(in srgb, var(--accent) 32%, transparent);
   --focus-border: color-mix(in srgb, var(--accent) 52%, var(--border-solid));
   --border-strong: color-mix(in srgb, var(--border-solid) 52%, var(--text-faint));
-  --brand-gradient: linear-gradient(140deg, var(--accent-light), var(--accent-strong));
   --button-gradient: linear-gradient(180deg, var(--accent), var(--accent-strong));
   --progress-gradient: linear-gradient(90deg, var(--accent-strong), var(--accent-light));
 
@@ -303,17 +302,24 @@ button {
   padding: 14px 14px 10px;
 }
 
+/* The supplied logo is an opaque white tile with a teal mark, so it sits in a
+   rounded frame with a hairline ring - that reads on both dark and light themes. */
 .brand-mark {
+  flex: none;
   width: 30px;
   height: 30px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  font-size: 15px;
-  color: var(--accent-ink);
-  background: var(--brand-gradient);
-  box-shadow: 0 4px 14px var(--accent-glow);
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elev-solid);
+  box-shadow: 0 3px 12px var(--accent-glow);
+}
+
+.brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .brand-text {
@@ -914,9 +920,19 @@ button {
 }
 
 .empty-icon {
-  font-size: 30px;
-  color: var(--text-faint);
-  opacity: 0.7;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.empty-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  object-fit: cover;
+  opacity: 0.94;
+  box-shadow: 0 10px 30px var(--accent-glow);
 }
 
 .empty-title {

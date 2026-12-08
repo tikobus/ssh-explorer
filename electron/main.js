@@ -161,14 +161,32 @@ function stopBackend() {
 // Window
 // ---------------------------------------------------------------------------
 
+// The packaged app gets its icon from the bundle, but a dev run (and Linux
+// builds) want an explicit file. build/icon.png only exists in a checkout.
+function appIcon() {
+  const candidates = [
+    path.join(__dirname, '..', 'build', 'icon.png'),
+    path.join(__dirname, '..', 'renderer', 'logo.png'),
+  ]
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) return candidate
+    } catch {
+      /* ignore and try the next one */
+    }
+  }
+  return undefined
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 820,
     minWidth: 940,
     minHeight: 560,
-    backgroundColor: '#0f1115',
+    backgroundColor: '#0e1116',
     title: 'SSH Explorer',
+    icon: appIcon(),
     show: false,
     autoHideMenuBar: process.platform !== 'darwin',
     webPreferences: {
@@ -306,6 +324,17 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     if (process.platform === 'win32') app.setAppUserModelId('dev.sshexplorer.app')
+    // A dev run is not a bundle, so macOS would show the stock Electron icon.
+    if (process.platform === 'darwin' && !app.isPackaged && app.dock) {
+      const icon = appIcon()
+      if (icon) {
+        try {
+          app.dock.setIcon(icon)
+        } catch {
+          /* non-fatal */
+        }
+      }
+    }
     buildMenu()
     registerIpc()
     try {
