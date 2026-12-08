@@ -45,8 +45,8 @@ build step, no bundler, no framework. Electron is only the window.
   `lavender`; dark: `midnight`, `aurora`, `forest`, `sunset`. The swatches in the
   sidebar footer are grouped light-first and switch instantly; picking a palette from
   the other side switches the appearance with it.
-- **Transparent logo** — the artwork ships without its white backdrop, so the mark floats
-  on the sidebar and the empty state instead of sitting in a white tile. It swaps to a
+- **Transparent logo** — the badge is keyed off the white page it was drawn on, so its
+  rounded corners sit directly on the surface instead of in a white square. It swaps to a
   lightness-lifted twin on the dark side (see [Logo assets](#logo-assets)).
 - **Two finishes, freely combinable with any theme** — *gradient* paints an animated
   aurora wash behind the translucent surfaces, *glass* turns the sidebar, top bar,
@@ -223,26 +223,33 @@ test/
 
 ### Logo assets
 
-`logo.png` in the repo root is the master artwork: an opaque illustration on a white
-backdrop, drawn in dark navy (`#01244c`) and teal (`#06aeb3`). `scripts/make-logo.mjs`
-derives everything that ships from it (needs ImageMagick, i.e. `brew install imagemagick`):
+`logo.png` in the repo root is the master artwork: a rounded-square badge filled with
+dark navy (`#13355e`) and teal (`#17a8a8`), carrying white line art, drawn on a white
+page. `scripts/make-logo.mjs` derives everything that ships from it (needs ImageMagick,
+i.e. `brew install imagemagick`):
 
 ```bash
 node scripts/make-logo.mjs
 ```
 
-It keys the near-white backdrop out to alpha — colour content sits more than 100 levels
-from white while the backdrop sits under 8, so the ramp only ever catches anti-aliased
-edges — and un-blends those edges so no pale halo survives the crop. Because the artwork
-is a *dark* mark designed for paper, it also writes a lightness-lifted twin (`L' = L^0.45`
-in HSL, i.e. hue and saturation preserved): on the four dark palettes the true colours lose
-~40% of their pixels to the background, the lifted twin ~4%. `styles.css` swaps the twin
-in with `content: url()` on `html[data-appearance="light"]` (all four light palettes), and
-`build/icon.png` uses the lifted palette
-since the dock/taskbar can be either colour.
+It removes the page by **flooding in from the border** over near-white pixels, then
+feathers the one-pixel anti-aliased ring where the badge meets the page and un-blends
+those edge pixels so no pale halo survives. Flooding instead of keying on "how close to
+white is this pixel" is what keeps the badge's own white line art: it is enclosed by
+artwork, so the fill can never reach it, whereas a plain distance key punches it out
+into holes.
 
-The master stays at 2048px and is deliberately **not** packed into `app.asar`; the two
-128px renderer copies are retina-sized for the 30/56px slots.
+Because the badge is a *dark* mark designed for paper, it also writes a lightness-lifted
+twin (`L' = L^0.45` in HSL, i.e. hue and saturation preserved). On the midnight surface
+the true navy fill is only 1.5:1 against the background, the lifted twin 4.4:1, while the
+white line art still keeps 4.3:1 against the lifted fill. `styles.css` swaps the twin in
+with `content: url()` on `html[data-appearance="light"]` (all four light palettes), and
+`build/icon.png` uses the lifted palette since the dock/taskbar can be either colour.
+
+The padding around the badge is a fraction of its own width rather than a pixel count,
+so a differently sized master keeps the same breathing room. The master is never resized
+and is deliberately **not** packed into `app.asar`; the two 128px renderer copies are
+retina-sized for the 30/56px slots, and all three derivatives together stay under 60 KB.
 
 ## Tests
 

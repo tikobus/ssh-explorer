@@ -345,8 +345,8 @@ button {
   padding: 14px 14px 10px;
 }
 
-/* The supplied logo is an opaque white tile with a teal mark, so it sits in a
-   rounded frame with a hairline ring - that reads on both dark and light themes. */
+/* The supplied logo is a navy badge with rounded corners and a 2% transparent
+   margin baked in by scripts/make-logo.mjs, so it needs no frame of its own. */
 .brand-mark {
   flex: none;
   width: 30px;
@@ -364,8 +364,8 @@ button {
 }
 
 /* The artwork's dominant tones are dark navy and teal - drawn for white paper.
-   On the dark palettes that navy is only ~1.2:1 against the surface and half of
-   the glyph would vanish, so a lightness-lifted twin (scripts/make-logo.mjs)
+   On the dark palettes that navy fill is only ~1.5:1 against the surface, so the
+   badge would merge into it, so a lightness-lifted twin (scripts/make-logo.mjs)
    takes over there; the light side keeps the true colours. */
 html[data-appearance="light"] .brand-mark img,
 html[data-appearance="light"] .empty-logo {
