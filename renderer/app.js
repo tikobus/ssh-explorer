@@ -427,20 +427,33 @@ function renderHosts() {
 }
 
 function hostRow(host) {
-  const active = state.session && state.session.alias === host.alias
+  const active = Boolean(state.session && state.session.alias === host.alias)
   const connecting = state.hostBusy === host.alias
   const target = `${host.user || state.defaultUser || t('hosts.defaultUser')}@${host.hostName || host.alias}:${host.port || 22}`
+  const status = active ? t('hosts.connected') : connecting ? t('hosts.connecting') : ''
 
   const row = el('button', {
     class: `host-item${active ? ' active' : ''}${connecting ? ' connecting' : ''}`,
-    title: host.note || target,
+    title: status ? `${host.note || target} · ${status}` : host.note || target,
     role: 'option',
     'aria-selected': active ? 'true' : 'false',
     onclick: () => connectHost(host),
   })
 
+  // A live dot on the avatar: green when the session is up, amber while dialling.
+  const avatar = el('div', { class: 'host-avatar', text: (host.alias || '?').slice(0, 1).toUpperCase() })
+  if (active || connecting) {
+    avatar.append(
+      el('span', {
+        class: 'host-dot',
+        'data-state': active ? 'connected' : 'connecting',
+        'aria-hidden': 'true',
+      })
+    )
+  }
+
   row.append(
-    el('div', { class: 'host-avatar', text: (host.alias || '?').slice(0, 1).toUpperCase() }),
+    avatar,
     el(
       'div',
       { class: 'host-body' },
@@ -449,6 +462,7 @@ function hostRow(host) {
     )
   )
 
+  if (status) row.append(el('span', { class: 'sr-only', text: status }))
   if (host.proxyJump) row.append(el('span', { class: 'host-badge', text: t('hosts.badgeJump') }))
   else if (host.source === 'custom') row.append(el('span', { class: 'host-badge', text: t('hosts.badgeSaved') }))
 

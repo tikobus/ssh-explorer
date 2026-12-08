@@ -125,6 +125,24 @@ await tick(150)
 check('connected and listed files', $$('#file-body tr').length === 3, `${$$('#file-body tr').length} rows`)
 check('path set to home', $('#status-items').textContent.includes('2 files'), $('#status-items').textContent)
 
+// --- connected indicator ---------------------------------------------------
+const connectedRow = $$('#host-list .host-item').find((row) => row.textContent.includes('test'))
+const dot = connectedRow && connectedRow.querySelector('.host-dot')
+check('connected host shows a status dot', Boolean(dot), connectedRow && connectedRow.className)
+check('dot reports the connected state', Boolean(dot) && dot.dataset.state === 'connected', dot && dot.dataset.state)
+check('dot is decorative for screen readers', Boolean(dot) && dot.getAttribute('aria-hidden') === 'true')
+check('connected host title mentions the state', /connected/.test(connectedRow.title), connectedRow.title)
+check(
+  'state is exposed as text for screen readers',
+  connectedRow.querySelector('.sr-only')?.textContent === 'connected',
+  connectedRow.querySelector('.sr-only')?.textContent
+)
+check(
+  'other hosts have no dot',
+  $$('#host-list .host-item').every((row) => row === connectedRow || !row.querySelector('.host-dot')),
+  $('#host-list .host-dot').length ? `${$$('#host-list .host-dot').length} dots` : ''
+)
+
 // --- editor ----------------------------------------------------------------
 rowByName('note.txt').dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }))
 await tick(120)
@@ -302,6 +320,12 @@ await tick(40)
 check('toggling glass drops the root attribute', !document.documentElement.dataset.fxGlass, String(document.documentElement.dataset.fxGlass))
 check('glass chip reflects the new state', fxChips().find((chip) => chip.dataset.fx === 'glass').getAttribute('aria-pressed') === 'false')
 check('finish state is persisted', JSON.parse(window.localStorage.getItem('sshx.fx')).glass === false, window.localStorage.getItem('sshx.fx'))
+
+// --- disconnect clears the indicator ---------------------------------------
+$('#btn-disconnect').dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+await tick(150)
+check('status dot is gone after disconnect', $$('#host-list .host-dot').length === 0, `${$$('#host-list .host-dot').length} dots left`)
+check('no host row is active after disconnect', $$('#host-list .host-item.active').length === 0)
 
 // --- branding -------------------------------------------------------------
 const brandImg = $('.brand-mark img')

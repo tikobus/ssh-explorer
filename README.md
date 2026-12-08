@@ -30,6 +30,9 @@ build step, no bundler, no framework. Electron is only the window.
   save, Tab inserts spaces, unsaved-changes guard. Binary and truncated files open
   read-only.
 - **Properties dialog** — name, path, type, size, modified time, permissions.
+- **Live connection state in the sidebar** — the host you are connected to gets a green
+  dot on its avatar (amber and pulsing while it dials), plus a `connected` /
+  `已连接` text equivalent for screen readers.
 - Your own connections (`~/.ssh-explorer/hosts.json`, mode `0600`) live next to the
   config-derived ones, and win when aliases collide.
 - **English and 简体中文 UI** — pick the language in the sidebar footer; the choice is
@@ -224,7 +227,8 @@ against an in-memory fake backend and drives the UI: connect, listing, editor (g
 dirty state, Tab, `Ctrl+S`, unsaved-changes guard with nested modals), row/folder/
 multi-select/background context menus, properties, keyboard shortcuts, English/Chinese
 switching, theme/finish selection (attribute on `<html>` + `localStorage`
-persistence), and that the logo/icon assets are wired up and correctly sized. It needs `npm install --ignore-scripts` once (jsdom only — no Chromium).
+persistence), the connected-host indicator, and that the logo/icon assets are wired
+up and correctly sized. It needs `npm install --ignore-scripts` once (jsdom only — no Chromium).
 
 ## CI
 
