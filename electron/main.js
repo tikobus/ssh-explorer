@@ -166,7 +166,7 @@ function stopBackend() {
 function appIcon() {
   const candidates = [
     path.join(__dirname, '..', 'build', 'icon.png'),
-    path.join(__dirname, '..', 'renderer', 'logo.png'),
+    path.join(__dirname, '..', 'renderer', 'logo-dark.png'),
   ]
   for (const candidate of candidates) {
     try {

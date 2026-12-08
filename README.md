@@ -39,6 +39,8 @@ build step, no bundler, no framework. Electron is only the window.
   remembered in `localStorage` and new sessions default to the browser language.
 - **Seven colour themes** — midnight, aurora, forest, violet, sakura, sunset and a light
   `daylight` palette. Swatches in the sidebar footer switch instantly.
+- **Transparent logo** — the artwork ships without its white backdrop, so the mark floats
+  on the sidebar and the empty state instead of sitting in a white tile.
 - **Two finishes, freely combinable with any theme** — *gradient* paints an animated
   aurora wash behind the translucent surfaces, *glass* turns the sidebar, top bar,
   status bar, menus and dialogs into frosted glass via `backdrop-filter`.
@@ -191,10 +193,11 @@ electron/
   main.js        backend discovery/spawn, token, window, IPC
   preload.js     window.sshExplorer bridge (sandboxed, contextIsolation)
 build/
-  icon.png       1024px app icon (electron-builder reads build/ by default)
+  icon.png       1024px transparent app icon (electron-builder reads build/ by default)
 renderer/
   index.html     markup + strict CSP
-  logo.png       128px logo tile used by the sidebar, empty state and favicon
+  logo.png       128px transparent logo, true colours (Daylight)
+  logo-dark.png  128px transparent logo, lightness-lifted (dark palettes)
   styles.css     theme tokens + 7 palettes + gradient/glass finishes, no framework
   api.js         fetch/XHR wrappers with progress
   i18n.js        English / 简体中文 dictionaries + static DOM translation
@@ -202,12 +205,35 @@ renderer/
   app.js         all UI behaviour
 scripts/
   build-backend.mjs  cross-compile Go (no CGO)
+  make-logo.mjs      derive the transparent logo variants from logo.png
   pack-asar.mjs      Chromium-free asar package
   start.mjs          find an Electron runtime and run the app
   dev-server.mjs     backend-only browser development
 test/
   renderer.test.mjs  jsdom UI smoke test (fake backend, no browser)
 ```
+
+### Logo assets
+
+`logo.png` in the repo root is the master artwork: an opaque illustration on a white
+backdrop, drawn in dark navy (`#01244c`) and teal (`#06aeb3`). `scripts/make-logo.mjs`
+derives everything that ships from it (needs ImageMagick, i.e. `brew install imagemagick`):
+
+```bash
+node scripts/make-logo.mjs
+```
+
+It keys the near-white backdrop out to alpha — colour content sits more than 100 levels
+from white while the backdrop sits under 8, so the ramp only ever catches anti-aliased
+edges — and un-blends those edges so no pale halo survives the crop. Because the artwork
+is a *dark* mark designed for paper, it also writes a lightness-lifted twin (`L' = L^0.45`
+in HSL, i.e. hue and saturation preserved): on the six dark palettes the true colours lose
+~40% of their pixels to the background, the lifted twin ~4%. `styles.css` swaps the twin
+in with `content: url()` for Daylight only, and `build/icon.png` uses the lifted palette
+since the dock/taskbar can be either colour.
+
+The master stays at 2048px and is deliberately **not** packed into `app.asar`; the two
+128px renderer copies are retina-sized for the 30/56px slots.
 
 ## Tests
 
@@ -228,7 +254,8 @@ dirty state, Tab, `Ctrl+S`, unsaved-changes guard with nested modals), row/folde
 multi-select/background context menus, properties, keyboard shortcuts, English/Chinese
 switching, theme/finish selection (attribute on `<html>` + `localStorage`
 persistence), the connected-host indicator, and that the logo/icon assets are wired
-up and correctly sized. It needs `npm install --ignore-scripts` once (jsdom only — no Chromium).
+up, transparent (alpha channel) and correctly sized. It needs `npm install --ignore-scripts`
+once (jsdom only — no Chromium).
 
 ## CI
 

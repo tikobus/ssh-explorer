@@ -329,16 +329,25 @@ check('no host row is active after disconnect', $$('#host-list .host-item.active
 
 // --- branding -------------------------------------------------------------
 const brandImg = $('.brand-mark img')
-check('sidebar brand mark uses logo.png', Boolean(brandImg) && brandImg.getAttribute('src') === 'logo.png', brandImg && brandImg.getAttribute('src'))
+check('sidebar brand mark uses the dark-surface logo', Boolean(brandImg) && brandImg.getAttribute('src') === 'logo-dark.png', brandImg && brandImg.getAttribute('src'))
 check('empty state shows the logo', Boolean($('#empty-state .empty-logo')))
 
-// PNG IHDR carries the pixel size at a fixed offset - no decoder needed.
+// PNG IHDR carries the pixel size and colour type at fixed offsets - no decoder
+// needed. Colour type 6 is truecolour with an alpha channel.
 const png = (file) => {
   const buf = readFileSync(file)
-  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), bytes: buf.length }
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), bytes: buf.length, colorType: buf[25] }
 }
 const mark = png(`${REPO}/renderer/logo.png`)
+const markDark = png(`${REPO}/renderer/logo-dark.png`)
 check('renderer logo is retina sized but light', mark.width >= 96 && mark.width === mark.height && mark.bytes < 64 * 1024, JSON.stringify(mark))
+check('dark-surface logo matches the same budget', markDark.width === mark.width && markDark.height === mark.height && markDark.bytes < 64 * 1024, JSON.stringify(markDark))
+check('both logos ship with an alpha channel', mark.colorType === 6 && markDark.colorType === 6, `${mark.colorType} / ${markDark.colorType}`)
+const css = readFileSync(`${REPO}/renderer/styles.css`, 'utf8')
+check(
+  'daylight swaps back to the true-colour logo',
+  /html\[data-theme="daylight"\] \.brand-mark img,[^{]*\{\s*content: url\("logo\.png"\)/.test(css),
+)
 const icon = png(`${REPO}/build/icon.png`)
 check('installer icon is at least 512px', icon.width >= 512 && icon.height >= 512, JSON.stringify({ width: icon.width, height: icon.height }))
 

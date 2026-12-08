@@ -308,18 +308,25 @@ button {
   flex: none;
   width: 30px;
   height: 30px;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-elev-solid);
-  box-shadow: 0 3px 12px var(--accent-glow);
 }
 
+/* The artwork is transparent, so the mark floats on whatever surface sits behind
+   it. `contain` keeps the glyph from being cropped by the square box. */
 .brand-mark img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px var(--accent-glow));
+}
+
+/* The artwork's dominant tones are dark navy and teal - drawn for white paper.
+   On the dark palettes that navy is only ~1.2:1 against the surface and half of
+   the glyph would vanish, so a lightness-lifted twin (scripts/make-logo.mjs)
+   takes over there; Daylight keeps the true colours. */
+html[data-theme="daylight"] .brand-mark img,
+html[data-theme="daylight"] .empty-logo {
+  content: url("logo.png");
 }
 
 .brand-text {
@@ -980,11 +987,8 @@ button {
 .empty-logo {
   width: 56px;
   height: 56px;
-  border-radius: 14px;
-  border: 1px solid var(--border-strong);
-  object-fit: cover;
-  opacity: 0.94;
-  box-shadow: 0 10px 30px var(--accent-glow);
+  object-fit: contain;
+  filter: drop-shadow(0 8px 22px var(--accent-glow));
 }
 
 .empty-title {
