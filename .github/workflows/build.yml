@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GO_VERSION: '1.23'
+  GO_VERSION: '1.27'
   # Node 20 is end-of-life; the runner's own actions already run on Node 24.
   NODE_VERSION: '24'
 
@@ -132,3 +132,51 @@ jobs:
           path: out
           if-no-files-found: error
           retention-days: 30
+
+  # ---------------------------------------------------------------------------
+  # Release: on a version tag, publish the asar packages as release assets.
+  # This is the only job with write access, and it only uploads archives.
+  # ---------------------------------------------------------------------------
+  release:
+    name: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package-asar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Zip each asar package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p out
+          for dir in artifacts/ssh-explorer-asar-*/; do
+            target="${dir#artifacts/ssh-explorer-asar-}"
+            target="${target%/}"
+            # Contents at the archive root: app.asar + app.asar.unpacked/ + README.txt
+            (cd "$dir" && zip -qry "${GITHUB_WORKSPACE}/out/ssh-explorer-${version}-${target}.zip" .)
+          done
+          (cd out && sha256sum ./*.zip > SHA256SUMS.txt)
+          ls -lh out
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          assets=(out/*.zip out/SHA256SUMS.txt)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Re-running a tag must not fail: replace the assets instead.
+            gh release upload "$TAG" "${assets[@]}" --clobber
+          else
+            gh release create "$TAG" "${assets[@]}" \
+              --title "SSH Explorer ${TAG}" \
+              --generate-notes
+          fi

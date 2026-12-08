@@ -565,11 +565,36 @@ check('no installer job: the asar package is the only artifact', !/\binstaller:/
 // GitHub force-runs old actions on Node 24 and prints "The following actions target
 // Node.js 20 but are being forced to run on Node.js 24". These four only left Node 20
 // behind in v7, so any lower pin brings the warning back.
-const NODE24_ACTIONS = ['actions/checkout', 'actions/setup-go', 'actions/setup-node', 'actions/upload-artifact']
+const NODE24_ACTIONS = [
+  'actions/checkout',
+  'actions/setup-go',
+  'actions/setup-node',
+  'actions/upload-artifact',
+  'actions/download-artifact',
+]
 const stalePins = [...workflowCode.matchAll(/uses:\s+(\S+?)@v(\d+)/g)]
   .filter(([, a, v]) => NODE24_ACTIONS.includes(a) && Number(v) < 7)
   .map(([line]) => line.trim())
 check('CI actions use their Node 24 runtime majors', stalePins.length === 0, stalePins.join(' ') || 'all v7+')
+
+// Builds on `main` only produce run artifacts; a v* tag is what puts files on the
+// Releases page, and that job is the single place allowed to write to the repo.
+const releaseJob = workflowCode.slice(workflowCode.indexOf('  release:'))
+check(
+  'a tag publishes the asar archives to Releases',
+  Boolean(releaseJob) &&
+    /if: startsWith\(github\.ref, 'refs\/tags\/v'\)/.test(releaseJob) &&
+    /gh release create/.test(releaseJob) &&
+    /out\/\*\.zip/.test(releaseJob),
+)
+check(
+  'only the release job gets write access',
+  (workflowCode.match(/contents: write/g) || []).length === 1 &&
+    /permissions:\s*\n\s+contents: write/.test(releaseJob) &&
+    /permissions:\s*\n\s+contents: read/.test(workflowCode.slice(0, workflowCode.indexOf('jobs:'))),
+)
+check('re-running a tag replaces the release assets', /gh release upload[^\n]*--clobber/.test(releaseJob))
+check('the release ships checksums too', /SHA256SUMS\.txt/.test(releaseJob))
 
 const packSource = readFileSync(`${REPO}/scripts/pack-asar.mjs`, 'utf8')
 check('the asar packer picks the backend by target OS, not by host', /const targetOS = process\.env\.GOOS/.test(packSource))

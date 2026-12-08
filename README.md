@@ -76,8 +76,8 @@ build step, no bundler, no framework. Electron is only the window.
 
 ## Requirements
 
-- Node.js ≥ 18 (only for the helper scripts)
-- Go ≥ 1.22 (only to build the backend)
+- Node.js ≥ 18 (only for the helper scripts; CI uses 24)
+- Go ≥ 1.22 (only to build the backend; CI uses 1.27)
 - An Electron runtime to actually open the window (see below — this repo never downloads
   Chromium by itself)
 
@@ -118,6 +118,29 @@ The archive is just a file plus a native backend next to it, so it can also be d
 into an existing Electron app's `resources/` folder. There is no installer toolchain:
 no `.dmg`, `.exe` or `.AppImage` is produced, and `electron-builder` is not a
 dependency, so `npm install --ignore-scripts` never pulls one in.
+
+### Releases
+
+Pushing a `v*` tag publishes that asar package to the repository's Releases page — one
+zip per platform/arch, plus `SHA256SUMS.txt`:
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+```
+ssh-explorer-1.0.0-darwin-arm64.zip
+ssh-explorer-1.0.0-darwin-amd64.zip
+ssh-explorer-1.0.0-linux-amd64.zip
+ssh-explorer-1.0.0-linux-arm64.zip
+ssh-explorer-1.0.0-windows-amd64.zip
+SHA256SUMS.txt
+```
+
+Each zip holds `app.asar`, `app.asar.unpacked/backend/` and `README.txt` at its root,
+with the backend's executable bit intact, so unpacking next to any Electron runtime is
+all that is needed. Re-running a tag replaces the assets rather than failing. Only the
+`release` job has `contents: write`, and it uploads nothing but those archives.
 
 ## Browser-only development
 
@@ -278,13 +301,25 @@ once (jsdom only — no Chromium).
   `windows/amd64`), all on `ubuntu-latest`: cross-compiles the backend, builds
   `app.asar`, uploads the Chromium-free artifact. No Electron download and no macOS
   runner involved — the asar is just an archive and Go cross-compiles every target.
-  This is the only artifact the workflow produces.
+- `release` — tags only (`refs/tags/v*`), after `package-asar`: zips the five artifacts
+  and creates (or updates) the GitHub release with the `gh` CLI. This is the only job
+  with write permission.
+
+Builds on `main` stop after `package-asar` — the asar archives are attached to
+workflow runs, and only a tag turns them into a public release.
 
 > Runner labels worth knowing, since they get retired: the macOS images are `macos-15`
 > / `macos-latest` (arm64) and `macos-15-intel` (x64); `macos-14` now resolves to a
 > configuration that cannot be provisioned (`The configuration
 > 'macos-14-arm64-us-default' is not supported`). The workflow needs no macOS runner at
 > all, but the check in `test/renderer.test.mjs` keeps retired labels out.
+
+An existing tag can be re-released without moving it — the workflow is also
+`workflow_dispatch`, and `github.ref` is then still the tag, so the release job runs:
+
+```bash
+gh workflow run build.yml --ref v1.0.0
+```
 
 ## Security notes
 
